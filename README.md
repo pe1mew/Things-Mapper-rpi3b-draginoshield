@@ -54,7 +54,7 @@ The kiosk has no on-screen exit, so this needs SSH.
 - The app must make itself full screen (`gtk_window_fullscreen()`) and fit 800x480.
 - Log: `journalctl -t things-mapper`
 
-The demo is `gnssGUI` from the `Claude.drivetesterDevelopment` repository. Its
+The demo is in [`preliminary/gnss-demo`](preliminary/README.md). Its
 `keypad.c` and `keypad.h` are a reusable movable keypad for GTK3 apps. Compiling on
 the Pi needs `libgtk-3-dev`.
 
@@ -73,7 +73,7 @@ Only `send` transmits. It needs an antenna and the 868 MHz version of the HAT.
 
 ### LoRaWAN node
 
-`classA-radiolib` from the `Claude.drivetesterDevelopment` repository builds on the
+The test node in [`preliminary/lorawan-node`](preliminary/README.md) builds on the
 Pi with `liblgpio-dev` and uses the right pins. It joins the network as soon as it
 starts. It uses EU868 and starts as LoRaWAN 1.1, falling back to 1.0.x if the network
 asks for it. It sends the GPS position every 60 seconds, only when there is a fix, and

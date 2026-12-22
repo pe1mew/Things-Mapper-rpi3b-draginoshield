@@ -1,1 +1,11 @@
 /scratch/
+
+# LoRaWAN keys and session (the session file holds keys too)
+credentials.h
+session.bin
+
+# Build output
+*.o
+/preliminary/RadioLib/
+/preliminary/gnss-demo/gnssGUI
+/preliminary/lorawan-node/radiolib-classA
