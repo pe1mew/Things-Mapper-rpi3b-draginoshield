@@ -13,8 +13,11 @@ device for the Things Mapper node app. The app itself is developed elsewhere.
 | Function | Where |
 |---|---|
 | GPS | `/dev/ttyAMA0` (also `/dev/serial0`), 9600 baud |
-| LoRa | `/dev/spidev0.0` and `/dev/spidev0.1` |
+| LoRa | `/dev/spidev0.0`; chip select 25, reset 17, DIO0 4, DIO1 23 |
 | Bluetooth LE | On the mini UART: fine for messages, not for bulk data |
+
+The LoRa pins are BCM numbers; the Dragino manual uses wiringPi numbers. Chip select
+is GPIO25, not the standard CE0, so software has to drive it.
 
 Ethernet, Wi-Fi and Bluetooth LE must stay available.
 
@@ -55,6 +58,27 @@ The demo is `gnssGUI` from the `Claude.drivetesterDevelopment` repository. Its
 `keypad.c` and `keypad.h` are a reusable movable keypad for GTK3 apps. Compiling on
 the Pi needs `libgtk-3-dev`.
 
+### `lora_test.py`
+
+Tests the RFM95 radio. Stop any other program that uses the radio first.
+
+```sh
+python3 lora_test.py chip             # chip, wiring, interrupts, background level
+python3 lora_test.py listen 40 7,8,9  # listen for 40 s on SF7 to SF9
+python3 lora_test.py send             # three short packets at 2 dBm on 868.1 MHz
+```
+
+Only `send` transmits. It needs an antenna and the 868 MHz version of the HAT.
+`listen` prints details such as signal strength and type, never the payload.
+
+### LoRaWAN node
+
+`classA-radiolib` from the `Claude.drivetesterDevelopment` repository builds on the
+Pi with `liblgpio-dev` and uses the right pins. It joins the network as soon as it
+starts. It uses EU868 and starts as LoRaWAN 1.1, falling back to 1.0.x if the network
+asks for it. It saves its join counter only after a successful join, so a restart
+after a failed join can reuse a DevNonce.
+
 ### Removed packages
 
 `removed-packages.txt` lists the packages purged by hand from the original Pi:
@@ -72,8 +96,18 @@ them. Do not run a general `apt autoremove` without reading its list first.
 
 Memory figures vary by some tens of MB between readings.
 
+## LoRa radio (22 December 2026)
+
+| Test | Result |
+|---|---|
+| Chip, chip select and reset | Pass; 1000 register writes and reads without an error |
+| DIO0 and DIO1 interrupts | Pass; a 102.4 ms receive window measured 102.7 ms |
+| Sending at 2 dBm | 3 of 3 packets completed; 46.5 ms each, 46.3 ms calculated |
+| RadioLib on the Pi | Starts the radio and receives all 20 of 20 interrupts |
+
 ## Not tested yet
 
 - Ethernet with a cable connected
-- The LoRa radio itself; only the SPI devices were checked
+- Receiving a LoRa packet: 75 seconds of listening heard nothing
+- LoRa range, and a LoRaWAN join through a gateway
 - The touch keypad with a real finger; it was tested with simulated touches
