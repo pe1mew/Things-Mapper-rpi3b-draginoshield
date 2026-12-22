@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keeps the app running for as long as the compositor lives.
+# Runs /opt/things-mapper/app when present, otherwise the GPS demo.
+# Output: journalctl -t things-mapper
+while kill -0 "$LABWC_PID" 2>/dev/null; do
+  if [ -x /opt/things-mapper/app ]; then app=/opt/things-mapper/app; else app=/opt/things-mapper/demo; fi
+  systemd-cat -t things-mapper "$app"
+  echo "$app exited with status $?, restarting" | systemd-cat -t things-mapper -p warning
+  sleep 2
+done

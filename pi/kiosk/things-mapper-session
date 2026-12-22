@@ -1,0 +1,7 @@
+#!/bin/sh
+# Kiosk login session: labwc with our own config only (no panel, desktop or autostart).
+# Audio, media and key-agent services come with the user manager; the app needs none.
+systemctl --user --no-block stop \
+  pipewire.socket pipewire-pulse.socket pipewire.service pipewire-pulse.service \
+  wireplumber.service filter-chain.service mpris-proxy.service 2>/dev/null
+exec /usr/bin/labwc -C /etc/things-mapper/labwc -S /usr/local/bin/things-mapper-run

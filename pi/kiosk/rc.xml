@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <touch deviceName="10-0038 generic ft5x06 (79)" mapToOutput="DSI-1"/>
+  <windowRules>
+    <!-- The real app should call gtk_window_fullscreen() itself; this is for the demo. -->
+    <windowRule title="GNSS Monitor" matchOnce="true">
+      <action name="ToggleFullscreen"/>
+    </windowRule>
+  </windowRules>
+</labwc_config>

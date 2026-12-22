@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Things Mapper kiosk
+Exec=/usr/local/bin/things-mapper-session
+DesktopNames=labwc;wlroots
