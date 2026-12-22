@@ -76,8 +76,9 @@ Only `send` transmits. It needs an antenna and the 868 MHz version of the HAT.
 `classA-radiolib` from the `Claude.drivetesterDevelopment` repository builds on the
 Pi with `liblgpio-dev` and uses the right pins. It joins the network as soon as it
 starts. It uses EU868 and starts as LoRaWAN 1.1, falling back to 1.0.x if the network
-asks for it. It saves its join counter only after a successful join, so a restart
-after a failed join can reuse a DevNonce.
+asks for it. It sends the GPS position every 60 seconds, only when there is a fix, and
+keeps its session and join counter in `session.bin`. Only one program can read the GPS
+port at a time.
 
 ### Removed packages
 
@@ -104,10 +105,11 @@ Memory figures vary by some tens of MB between readings.
 | DIO0 and DIO1 interrupts | Pass; a 102.4 ms receive window measured 102.7 ms |
 | Sending at 2 dBm | 3 of 3 packets completed; 46.5 ms each, 46.3 ms calculated |
 | RadioLib on the Pi | Starts the radio and receives all 20 of 20 interrupts |
+| LoRaWAN join (EU868) | Accepted through a gateway |
+| GPS position uplink | Received and decoded correctly; reply received in RX1 |
 
 ## Not tested yet
 
 - Ethernet with a cable connected
-- Receiving a LoRa packet: 75 seconds of listening heard nothing
-- LoRa range, and a LoRaWAN join through a gateway
+- LoRa range
 - The touch keypad with a real finger; it was tested with simulated touches
