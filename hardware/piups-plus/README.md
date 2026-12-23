@@ -4,6 +4,48 @@ UPS board for the Raspberry Pi, made by CW2 and later sold by Ritter Elektronik 
 RPI USV+ (E-002-4865). Also called PiUSV+. Communication
 is tested; running on battery is not. The service is [`pi/ups.sh`](../../README.md).
 
+## Status (23 December 2026): paused
+
+The board sits between the Pi and the Dragino, without battery or input power. The Pi
+and the display still get their power from a micro USB splitter. The service is
+installed and running, and reports `unused`.
+
+| Part | State |
+|---|---|
+| I2C communication, firmware v0.1.6 | Works, also after a reboot |
+| GPS data and LoRa chip test with the board fitted | Work |
+| Service logic | 12 simulated tests pass |
+| Live measurements, status bits | Not tested: needs battery and input power |
+| Switching to battery, low-battery shutdown, button | Not tested |
+| Cutting the power (`0x10`) | Not tested: never sent by hand |
+
+While the board is unused, a power-off of the Pi still sends it the cut-power command.
+The effect of that is unknown, but the splitter keeps feeding the Pi. A reboot does not
+send it.
+
+### Continuing later
+
+1. Shut the Pi down and disconnect all power.
+2. Move the Pi and the display to the UPS, see [Power](../README.md#power).
+3. Check the battery: one 3.7 V cell (or cells in parallel), 3 A discharge, polarity.
+   Connect it to X3, next to the micro USB port, not to X1.
+4. Plug a 5 V adapter into X2. If the Pi does not start, press S1.
+5. Compare `./ups.sh status` with a multimeter, and check that the values change.
+6. Unplug the adapter: `power` must become `battery` and the Pi must keep running.
+7. Press S1: the Pi must shut down, and the power must go off about 15 seconds later.
+8. Test the low-battery shutdown by setting `UPS_LOW_MV` just above the battery voltage
+   for a moment, instead of draining the battery.
+9. Measure the current with the display on, and the real running time.
+
+### Open questions
+
+- Does charging keep up? At 100 mA a full charge of 4400 mAh takes about two days, while
+  the battery lasts an estimated 2.5 to 3.5 hours at 4 to 5 W. For daily use in a car,
+  a separate charger or a different UPS may be needed.
+- In a car, use a good 5 V USB adapter. The 5 to 25 V input has no documented
+  protection against the voltage spikes of a car supply.
+- Is 3.4 V a good shutdown limit for this battery under load?
+
 ## Specifications
 
 | Item | Value |

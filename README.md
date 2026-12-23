@@ -76,7 +76,8 @@ Only `send` transmits. It needs an antenna and the 868 MHz version of the HAT.
 
 ### `ups.sh`
 
-Installs the PiUPS+ service. It takes effect at once and switches I2C on.
+The UPS is not in use yet; see its [status](hardware/piups-plus/README.md). This installs
+the PiUPS+ service. It takes effect at once and switches I2C on.
 
 ```sh
 sudo ./ups.sh install    # or remove

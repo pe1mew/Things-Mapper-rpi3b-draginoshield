@@ -20,14 +20,14 @@ Check that the Dragino clears the tall coils and the small 6-pin header (X21).
 
 ## Power
 
-The PiUPS+ has to feed everything, or the screen goes dark when input power is lost:
+Once in use, the PiUPS+ has to feed everything, or the screen goes dark when input power is lost:
 
 | Load | Fed from |
 |---|---|
 | Pi and Dragino | GPIO header, through the PiUPS+ |
 | Display | GPIO header: 5 V on pin 2 or 4, ground on pin 6 |
 
-Today a micro USB splitter feeds the Pi and the display. Remove both of its plugs when
+Planned, not done yet; see the [status](piups-plus/README.md). Today a micro USB splitter feeds the Pi and the display. Remove both of its plugs when
 the PiUPS+ takes over: a second supply hides a power failure from the UPS and lets the
 Pi run on after the UPS has switched off. Change the wiring with all power off and the
 battery disconnected, and check that the pins can still be reached under the Dragino.
