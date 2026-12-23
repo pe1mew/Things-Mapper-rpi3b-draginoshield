@@ -27,7 +27,7 @@ send it.
 
 1. Shut the Pi down and disconnect all power.
 2. Move the Pi and the display to the UPS, see [Power](../README.md#power).
-3. Check the battery: one 3.7 V cell (or cells in parallel), 3 A discharge, polarity.
+3. Check the battery against the [requirements](#battery), including the polarity.
    Connect it to X3, next to the micro USB port, not to X1.
 4. Plug a 5 V adapter into X2. If the Pi does not start, press S1.
 5. Compare `./ups.sh status` with a multimeter, and check that the values change.
@@ -58,7 +58,30 @@ send it.
 | Interface | I2C, address `0x18` |
 | Size | 65 x 56.5 x 20 mm |
 
-A 4400 mAh battery needs about two days for a full charge at 100 mA.
+## Battery
+
+Requirements from the manual, which forbids any other battery:
+
+| Item | Requirement | Our battery |
+|---|---|---|
+| Type | Li-ion or LiPo | To check |
+| Cells | 1, or several in parallel (1S) | To check |
+| Nominal voltage | 3.7 V | To check |
+| Charge voltage | 4.2 V | To check |
+| Capacity | At least 300 mAh | 4400 mAh |
+| Discharge current | At least 3 A | To check |
+| Charge current | 100 mA, set by the UPS | About two days for a full charge |
+
+Check the label before connecting:
+
+- 3.6 or 3.7 V and about 16 Wh is right for 4400 mAh. "1S2P" means two cells in parallel.
+- Never connect 7.4 V or "2S": it can damage the UPS and the Pi, or cause a fire.
+- Never connect 3.2 V or "LiFePO4": the UPS would overcharge it.
+- A discharge limit in C: 1C is 4.4 A for this battery, enough. 0.5C is 2.2 A, too low.
+- Measure the polarity with a multimeter; do not rely on the wire colours.
+
+Our own advice, not from the manual: use a pack with a protection circuit (PCB or BMS)
+that allows more than 3 A. The manual does not mention deep-discharge protection.
 
 ## Connections
 
