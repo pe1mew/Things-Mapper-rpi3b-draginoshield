@@ -12,3 +12,4 @@ session.bin
 
 # Manufacturers' manuals, tools and firmware: not ours to publish
 /hardware/*/vendor/
+__pycache__/

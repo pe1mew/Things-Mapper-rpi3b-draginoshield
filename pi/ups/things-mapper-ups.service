@@ -1,0 +1,15 @@
+[Unit]
+Description=Things Mapper: PiUPS+ battery monitor
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/things-mapper/things_mapper_ups.py run
+EnvironmentFile=-/etc/things-mapper/ups.conf
+RuntimeDirectory=things-mapper
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

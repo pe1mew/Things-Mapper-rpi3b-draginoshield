@@ -1,7 +1,8 @@
 # PiUPS+
 
 UPS board for the Raspberry Pi, made by CW2 and later sold by Ritter Elektronik as
-RPI USV+ (E-002-4865). Also called PiUSV+. Not connected or tested yet.
+RPI USV+ (E-002-4865). Also called PiUSV+. Communication
+is tested; running on battery is not. The service is [`pi/ups.sh`](../../README.md).
 
 ## Specifications
 
@@ -47,7 +48,8 @@ would be dangerous, so check twice before connecting.
 ## I2C commands
 
 The manuals do not describe these. They come from the source code of open-source
-programs and still have to be checked on the board.
+programs. Reading `0x00`, `0x01` and `0x02` works on our board (firmware v0.1.6). `0x10`
+and the meaning of the status bits are not checked yet.
 
 | Command | Function | Data |
 |---|---|---|
@@ -69,6 +71,11 @@ programs and still have to be checked on the board.
   programs use `0x18`. `0x30` is `0x18` shifted one bit, the 8-bit way of writing it.
 - Bits 0 and 1 may be swapped in old firmware, according to rpi-piusv.
 - The author of piupsmonitor needed `dtparam=i2c_baudrate=40000` to avoid I2C errors.
+  Our board gave no errors in 600 reads at the default speed.
+- Write the command and read the answer as two separate transfers. A combined transfer
+  (repeated start) fails.
+- Without input power and battery, with the Pi powered some other way, the board answers
+  status `0x06` and repeats the same values: battery 67, 113, 5187, 0, 0.
 
 ## Original software
 

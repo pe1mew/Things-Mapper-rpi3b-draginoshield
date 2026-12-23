@@ -1,3 +1,4 @@
 *.sh text eol=lf
 pi/kiosk/* text eol=lf
 *.py text eol=lf
+pi/ups/* text eol=lf

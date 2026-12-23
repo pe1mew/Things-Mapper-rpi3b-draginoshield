@@ -1,0 +1,7 @@
+#!/bin/sh
+# systemd runs this as the very last step, after the file systems are unmounted or
+# read-only. Only a power-off switches the UPS off, not a reboot.
+[ "$1" = poweroff ] || exit 0
+[ -r /etc/things-mapper/ups.conf ] && . /etc/things-mapper/ups.conf
+export UPS_POWEROFF_DELAY
+exec /usr/bin/python3 -B /usr/local/lib/things-mapper/things_mapper_ups.py cut-power

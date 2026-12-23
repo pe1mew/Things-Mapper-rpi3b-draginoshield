@@ -27,10 +27,10 @@ Pins, commands and document lists for the Dragino HAT and the PiUPS+ battery boa
 ## Installing on a Pi
 
 Copy the `pi` folder to the Pi and run the following there. Both parts take
-effect after a reboot.
+effect after a reboot. The PiUPS+ service is separate, see `ups.sh` below.
 
 ```sh
-chmod +x optimise.sh kiosk.sh
+chmod +x optimise.sh kiosk.sh ups.sh
 sudo ./optimise.sh apply
 sudo ./kiosk.sh install path/to/demo-binary
 sudo ./kiosk.sh on
@@ -74,6 +74,35 @@ python3 lora_test.py send             # three short packets at 2 dBm on 868.1 MH
 Only `send` transmits. It needs an antenna and the 868 MHz version of the HAT.
 `listen` prints details such as signal strength and type, never the payload.
 
+### `ups.sh`
+
+Installs the PiUPS+ service. It takes effect at once and switches I2C on.
+
+```sh
+sudo ./ups.sh install    # or remove
+./ups.sh status
+```
+
+The service reads the UPS every 2 seconds and writes `/run/things-mapper/ups.json` for
+the app. Fields to use:
+
+| Field | Meaning |
+|---|---|
+| `ok` | `false`: no contact with the UPS |
+| `power` | `input`, `battery`, `unused` (no input and no battery) or `unknown` |
+| `battery_ok`, `battery_mv`, `charging`, `full` | Battery state |
+| `battery_seconds` | Time on battery |
+| `frozen` | Measurements have not changed for 60 seconds: check the UPS |
+| `shutdown` | Reason, if the Pi is shutting down now |
+| `time` | Unix time of the reading |
+
+It shuts the Pi down when the battery stays below 3.4 V for 20 seconds, or when the
+button on the UPS is pressed. Losing input power alone does not shut it down. After any
+power-off, but not a reboot, the UPS is told to cut the power after 15 seconds. Change
+this in `/etc/things-mapper/ups.conf`.
+
+Log: `journalctl -u things-mapper-ups`. Tests without hardware: `python3 ups/test_ups.py`.
+
 ### LoRaWAN node
 
 The test node in [`preliminary/lorawan-node`](preliminary/README.md) builds on the
@@ -115,5 +144,6 @@ Memory figures vary by some tens of MB between readings.
 
 - Ethernet with a cable connected
 - LoRa range
-- The PiUPS+ battery board, alone and together with the Dragino HAT
+- The PiUPS+ with a battery and input power: switching over, the low-battery shutdown,
+  the button and cutting the power. Only communication is tested
 - The touch keypad with a real finger; it was tested with simulated touches
