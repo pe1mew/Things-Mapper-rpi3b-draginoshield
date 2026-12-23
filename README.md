@@ -21,6 +21,9 @@ is GPIO25, not the standard CE0, so software has to drive it.
 
 Ethernet, Wi-Fi and Bluetooth LE must stay available.
 
+Pins, commands and document lists for the Dragino HAT and the PiUPS+ battery board are in
+[`hardware`](hardware/README.md).
+
 ## Installing on a Pi
 
 Copy the `pi` folder to the Pi and run the following there. Both parts take
@@ -112,4 +115,5 @@ Memory figures vary by some tens of MB between readings.
 
 - Ethernet with a cable connected
 - LoRa range
+- The PiUPS+ battery board, alone and together with the Dragino HAT
 - The touch keypad with a real finger; it was tested with simulated touches

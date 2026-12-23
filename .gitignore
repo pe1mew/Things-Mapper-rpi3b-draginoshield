@@ -9,3 +9,6 @@ session.bin
 /preliminary/RadioLib/
 /preliminary/gnss-demo/gnssGUI
 /preliminary/lorawan-node/radiolib-classA
+
+# Manufacturers' manuals, tools and firmware: not ours to publish
+/hardware/*/vendor/
