@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <random>
 #include <unistd.h>
 
 #include <RadioLib.h>
@@ -86,6 +87,8 @@ public:
         config.frequency = 868100000;
         if (state == RADIOLIB_ERR_NONE) state = radio_.begin(config);
         ready = state == RADIOLIB_ERR_NONE;
+        // RadioLib does this only at a join: a restored session would repeat the same channels each start
+        srand(std::random_device{}());
         return ready ? "" : "SX1276 does not start: " + std::to_string(state);
     }
 
@@ -145,8 +148,9 @@ public:
         Result r;
         int16_t state = RADIOLIB_ERR_NONE;
         node->setADR(!u.dr);
-        if (u.dr) state = node->setDatarate(*u.dr);
-        if (state == RADIOLIB_ERR_NONE && u.power) state = node->setTxPower(*u.power);
+        // Only when it changes: each setting makes RadioLib forget which channels had their turn
+        if (u.dr && *u.dr != node->dr()) state = node->setDatarate(*u.dr);
+        if (state == RADIOLIB_ERR_NONE && u.power && *u.power != node->power()) state = node->setTxPower(*u.power);
         if (state != RADIOLIB_ERR_NONE) return refuse(r, state);
         // ADR may choose 16 dBm EIRP; with the antenna of the HAT that is 14 dBm at the connector
         if (!u.power && node->power() > 14) node->setTxPower(14);

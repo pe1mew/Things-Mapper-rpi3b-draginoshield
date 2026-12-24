@@ -113,6 +113,8 @@ Microchip's reference DS40001784**G**. Revision B lacks the frame counters and
   steps of 2.
 - No `own_position`: the GPS on the HAT belongs to the mapper, and this program never opens it.
 - Reports frequency and receive window, and the measured end of the transmission.
+- The channels take turns as long as data rate and power stay the same; a change starts a new
+  round.
 - `sent` comes after the receive windows, about 5 s after the transmission on The Things Network.
 - Duty cycle: 1 % over all channels together, or less if the network asks. After an SF7 uplink
   of one byte the next is possible 4.6 s after the start, at SF12 after about two minutes. A
@@ -170,11 +172,13 @@ corrected on its development branch:
 | `check --transmit` with the HAT, RadioLib 8.0.0 | 52 passed, 0 failed |
 | Join (EU868, OTAA) | Accepted at the first request |
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
+| SF8, SF10 and SF11 with a link check | All answered in window 1, by 8 or 9 gateways |
 | SF12, confirmed | Acknowledged |
+| Channels, 13 uplinks at SF7 | All eight used; none again before the others had their turn |
 | Downlink with data | Port and content as scheduled on the server; reported with RSSI, SNR and window 1 |
 | ADR | The network lowered the power from 14 to 12 dBm, and the node reported it |
 | Program killed during an uplink | The session goes on, and the interrupted counter is not used again |
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
-Not tested on air: SF8, SF10 and SF11, receive window 2, a payload over 11 bytes, and commissioning by hand: the keys and join counter were taken over from the test node.
+Not tested on air: receive window 2, a payload over 11 bytes, and commissioning by hand: the keys and join counter were taken over from the test node.
