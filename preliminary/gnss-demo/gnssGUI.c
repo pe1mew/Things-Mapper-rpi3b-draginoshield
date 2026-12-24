@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 
 /**
  * @file gnssGUI.c
@@ -17,7 +19,7 @@
  * - Baud:   9600
  * - Format: 8N1
  *
- * @author Dragino
+ * @author Remko Welling (with Claude)
  * @date 2026
  * @enddoxyblock
  */

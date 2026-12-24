@@ -52,10 +52,6 @@ given too. The material from ttnmapper-android-v3 that it mentions is not in thi
 | lgpio, pyserial, GTK, PyGObject, labwc | Their authors | Free licences, see the packages | From Raspberry Pi OS, not included |
 | Manuals and tools of Dragino, Quectel, Microchip, Ronoth and the maker of the PiUPS+ | Their makers | Not free to publish | Not included; the `vendor` folders are ignored by Git |
 
-`preliminary/gnss-demo/gnssGUI.c` names Dragino as its author. Its origin is being checked, and until
-then no licence is stated for that file. Nothing in `pi/` uses it; the kiosk only starts it as a separate
-program.
-
 ## Names
 
 "Raspberry Pi" is a trademark of Raspberry Pi Ltd; "The Things Network" of The Things Industries B.V.
