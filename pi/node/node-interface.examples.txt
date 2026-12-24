@@ -1,0 +1,33 @@
+> {"type":"hello","version":"0.2"}
+< {"type":"hello","version":"0.2","dev_eui":"0011223344556677","region":"EU868","can":["send","data_rate","power","confirmed","link_check","join","snr"],"settable":["adr","data_rate","power_dbm","duty_cycle"],"data_rates":["SF12BW125","SF11BW125","SF10BW125","SF9BW125","SF8BW125","SF7BW125"],"power_min_dbm":2,"power_max_dbm":14,"program":"example-node 0.2","stack":"RadioLib 8.0.0","radio":"SX1276"}
+< {"type":"state","join":"joined","busy":false,"dev_addr":"260B1A2C","fcnt":117,"fcnt_down":41,"wait_ms":0,"airtime_ms":4210,"downlinks":2,"over_s":36000}
+< {"type":"settings","keys":true,"join_eui":"8899AABBCCDDEEFF","region":"EU868","adr":false,"data_rate":"SF7BW125","power_dbm":14,"duty_cycle":true}
+> {"type":"send","id":17,"port":1,"payload":"00","data_rate":"SF7BW125","power_dbm":14,"link_check":true}
+< {"type":"sent","id":17,"kind":"data","age_ms":1180,"dev_addr":"260B1A2C","fcnt":118,"data_rate":"SF7BW125","airtime_ms":46,"frequency_hz":868300000,"power_dbm":14,"port":1,"payload":"00","state":{"fcnt":118,"fcnt_down":41,"adr":false,"data_rate":"SF7BW125","power_dbm":14,"duty_cycle":true,"airtime_ms":4256,"downlinks":2,"over_s":36003,"supply_mv":5080,"temperature_c":31}}
+< {"type":"received","kind":"data","age_ms":130,"port":10,"payload":"0164","fcnt":42,"fcnt_up":118,"window":1,"rssi_dbm":-97,"snr_db":7.5,"data_rate":"SF7BW125","frequency_hz":868300000,"state":{"fcnt":118,"fcnt_down":42,"adr":false,"data_rate":"SF7BW125","power_dbm":14,"duty_cycle":true,"airtime_ms":4256,"downlinks":3,"over_s":36004,"supply_mv":5080,"temperature_c":31}}
+< {"type":"link_check","fcnt_up":118,"margin_db":12,"gateways":3}
+< {"type":"state","join":"joined","busy":false,"dev_addr":"260B1A2C","fcnt":118,"fcnt_down":42,"wait_ms":3400,"airtime_ms":4256,"downlinks":3,"over_s":36004}
+> {"type":"send","id":18,"port":1,"payload":"00","data_rate":"SF7BW125"}
+< {"type":"refused","id":18,"reason":"limit","wait_ms":2900,"text":"duty cycle"}
+
+> {"type":"hello","version":"0.2"}
+< {"type":"hello","version":"0.2","dev_eui":"0011223344556688","region":"EU868","can":["send","data_rate","own_position","commission","join","snr"],"settable":["region","adr","data_rate","duty_cycle"],"regions":["EU868","US915"],"data_rates":["SF12BW125","SF11BW125","SF10BW125","SF9BW125","SF8BW125","SF7BW125"]}
+< {"type":"state","join":"not_joined","busy":false}
+< {"type":"settings","keys":false,"region":"EU868","adr":true,"duty_cycle":true}
+> {"type":"commission","id":1,"join_eui":"8899AABBCCDDEEFF","app_key":"00112233445566778899AABBCCDDEEFF"}
+< {"type":"settings","id":1,"keys":true,"join_eui":"8899AABBCCDDEEFF","region":"EU868","adr":true,"duty_cycle":true}
+< {"type":"sent","kind":"join","age_ms":15,"data_rate":"SF9BW125","airtime_ms":206,"state":{"join":"joining","duty_cycle":true}}
+< {"type":"received","kind":"join","age_ms":40,"window":1,"rssi_dbm":-88,"snr_db":9,"dev_addr":"260B77F0","state":{"join":"joined","duty_cycle":true}}
+< {"type":"state","join":"joined","busy":false,"dev_addr":"260B77F0"}
+> {"type":"configure","id":2,"adr":false}
+< {"type":"settings","id":2,"keys":true,"join_eui":"8899AABBCCDDEEFF","region":"EU868","adr":false,"duty_cycle":true}
+> {"type":"send","id":3,"own_position":true,"data_rate":"SF9BW125"}
+< {"type":"sent","id":3,"kind":"data","age_ms":20,"dev_addr":"260B77F0","fcnt":0,"data_rate":"SF9BW125","airtime_ms":206,"port":2,"payload":"018807F2CB00C80E0003E8","state":{"adr":false,"supply_mv":3910,"position":{"lat":52.0907,"lon":5.1214,"alt":10,"hdop":0.9,"satellites":11,"age_ms":400}}}
+< {"type":"state","join":"joined","busy":false,"dev_addr":"260B77F0","fcnt":0}
+> {"type":"configure","id":4,"duty_cycle":false}
+< {"type":"settings","id":4,"keys":true,"join_eui":"8899AABBCCDDEEFF","region":"EU868","adr":false,"duty_cycle":false}
+
+< {"type":"hello","version":"0.2","dev_eui":"0011223344556677","region":"EU868","can":[]}
+< {"type":"state","join":"joined","busy":false,"dev_addr":"260B1A2C"}
+< {"type":"settings","keys":true}
+< {"type":"sent","kind":"data","age_ms":20,"dev_addr":"260B1A2C","fcnt":5,"data_rate":"SF9BW125","airtime_ms":165,"port":1,"payload":"00","state":{"adr":true}}

@@ -1,0 +1,23 @@
+[Unit]
+Description=Things Mapper: node program for the LoStik
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/lib/things-mapper-node/things_mapper_lostik.py
+Environment=LOSTIK_PORT=/dev/ttyUSB0
+EnvironmentFile=-/etc/things-mapper/node.conf
+DynamicUser=yes
+Group=things-mapper
+SupplementaryGroups=dialout
+RuntimeDirectory=things-mapper-node
+RuntimeDirectoryMode=0750
+StateDirectory=things-mapper-node
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

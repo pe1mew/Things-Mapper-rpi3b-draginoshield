@@ -8,6 +8,7 @@ device for the Things Mapper node app. The app itself is developed elsewhere.
 - Raspberry Pi 3 Model B Rev 1.2 (not a 3B+)
 - 800x480 DSI display with ft5x06 touch controller
 - Dragino LoRa/GPS HAT: RFM95 on SPI, Quectel L80 GPS on the UART
+- Optional: LoStik (RN2483) on USB, a LoRaWAN node of its own
 - Raspberry Pi OS, Debian 13 (trixie), 64-bit
 
 | Function | Where |
@@ -104,6 +105,13 @@ this in `/etc/things-mapper/ups.conf`.
 
 Log: `journalctl -u things-mapper-ups`. Tests without hardware: `python3 ups/test_ups.py`.
 
+### `node.sh`
+
+Installs a node program for a LoStik (RN2483) on USB. It offers the
+[node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md)
+of Things Mapper on a local socket. A second program plays the mapper, to demonstrate the
+interface and to verify a node. See [`pi/node`](pi/node/README.md).
+
 ### LoRaWAN node
 
 The test node in [`preliminary/lorawan-node`](preliminary/README.md) builds on the
@@ -145,6 +153,7 @@ Memory figures vary by some tens of MB between readings.
 
 - Ethernet with a cable connected
 - LoRa range
+- The LoStik: joining and sending
 - The PiUPS+ with a battery and input power: switching over, the low-battery shutdown,
   the button and cutting the power. Only communication is tested
 - The touch keypad with a real finger; it was tested with simulated touches
