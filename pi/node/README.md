@@ -1,6 +1,6 @@
 # Nodes behind the node interface
 
-Two node programs and a test mapper for the Things Mapper
+Two node programs, a test mapper and a touch screen control for the Things Mapper
 [node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md),
 version **0.3**, for demonstration and verification:
 
@@ -9,8 +9,9 @@ version **0.3**, for demonstration and verification:
 | `things_mapper_lostik.py` | Node program for the LoStik (RN2483 on USB), on `/run/things-mapper-node/node.sock` |
 | `dragino/` | Node program for the Dragino LoRa/GPS HAT (SX1276, RadioLib), on `/run/things-mapper-node-dragino/node.sock` |
 | `node_mapper.py` | Plays the mapper: `demo`, `check`, `commission`, `watch`. Works with any node program on a socket |
+| `radio_gui.py`, `radio.py` | Controls both radios from the touch screen |
 | `contract.py` | Checks lines against the schema |
-| `test_node.py`, `test_dragino.py` | Tests with a simulated radio (Linux) |
+| `test_node.py`, `test_dragino.py`, `test_radio_gui.py` | Tests with a simulated radio (Linux) |
 | `node-interface.schema.json`, `node-interface.examples.txt` | Copied unchanged from Things-Mapper commit `a0dfc97`, GPL-3.0-only |
 
 Each has its own radio, service and DevEUI, and they can run side by side. `node_mapper.py`
@@ -87,6 +88,38 @@ make -C dragino fake && python3 test_dragino.py  # simulated HAT, about 20 s
 
 *No answer* does not mean *not heard*: only the network server can tell that. Each `-c`
 costs a downlink, and The Things Network allows 10 a day.
+
+## Control from the touch screen
+
+`radio_gui.py` is made for 800x480 and needs `python3-gi` and `gir1.2-gtk-3.0`, which
+Raspberry Pi OS with a desktop has. On the Pi itself, or over SSH onto its screen:
+
+```sh
+WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 python3 radio_gui.py --fullscreen
+```
+
+| Page | For |
+|---|---|
+| Send | Data rate, channel, power, port, payload, acknowledgement, link check; on one radio or on both at the same time |
+| Settings | ADR, data rate and power that apply without a choice on the page Send, duty cycle limit, a new join |
+| Keys | Commissioning, with a hexadecimal keypad on the screen |
+| Log | What was sent and received, without keys; gone after Close |
+
+It offers what each node says it can do, so the LoStik has no link check. *Auto* leaves the choice
+to the node. Naming a data rate or a power sends that uplink with ADR off.
+
+**A node allows one connection.** While the GUI is connected, `node_mapper.py` and the mapper
+cannot use that radio; *Disconnect* makes room, *Connect* takes it back.
+
+The duty cycle limit is a radio rule in Europe. Switching it off asks for a confirmation, the
+screen keeps showing it, and it is on again after *Disconnect*, *Close* or a restart of the node.
+
+Test it on an invisible screen, in about a minute and a half:
+
+```sh
+make -C dragino fake
+WLR_BACKENDS=headless WLR_RENDERER=pixman labwc -S "python3 test_radio_gui.py"
+```
 
 ## What the LoStik node does and does not
 
@@ -212,6 +245,13 @@ and corrected on its development branch unless stated otherwise:
 | Opening of 22 receive windows at SF7, 16 of them with all cores overloaded | All 3 to 4 ms before the answer is due, with and without load |
 | Three uplinks with a link check, all cores overloaded | Two answered in window 1. The third uplink did not reach the network server, so there was no answer to receive |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
+
+### Touch screen control
+
+| Test | Result |
+|---|---|
+| Buttons of all pages pressed by a program, two simulated nodes, 4 tests | Pass |
+| *Send on both* with the real radios | Both sent at the same second, uplinks 33 and 28 |
 
 Not tested on air, for both: a command of the network that changes the channels during an uplink on
 a named channel. For the HAT also commissioning by hand for LoRaWAN 1.1, with a NwkKey.
