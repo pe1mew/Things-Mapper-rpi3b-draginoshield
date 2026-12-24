@@ -4,8 +4,9 @@
 |---|---|---|
 | Dragino LoRa/GPS HAT | LoRa radio and GPS | [dragino-lora-gps-hat](dragino-lora-gps-hat/README.md) |
 | PiUPS+ (PiUSV+, RPI USV+) | Battery backup and safe shutdown | [piups-plus](piups-plus/README.md) |
+| LoStik | Second LoRaWAN node, on USB | [lostik](lostik/README.md) |
 
-## Using both boards
+## Using the PiUPS+ and the Dragino together
 
 With both boards fitted, the UPS communication, GPS data and the LoRa chip test work at
 the same time (23 December 2026). They share no data pins:

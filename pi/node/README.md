@@ -102,7 +102,8 @@ costs a downlink, and The Things Network allows 10 a day.
   or the serial line is stuck until the port is opened anew. The program then recovers and
   repeats the command, except a join or uplink, which might otherwise go on air twice.
 
-Commands follow Microchip's reference DS40001784**G**. Revision B lacks the frame counters and
+About the stick itself, see [`hardware/lostik`](../../hardware/lostik/README.md). Commands follow
+Microchip's reference DS40001784**G**. Revision B lacks the frame counters and
 `radio get rssi`, which this needs. `radio get rssi` needs firmware 1.0.5.
 
 ## What the Dragino node does and does not
