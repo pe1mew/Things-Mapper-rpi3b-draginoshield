@@ -149,11 +149,12 @@ Memory figures vary by some tens of MB between readings.
 | LoRaWAN join (EU868) | Accepted through a gateway |
 | GPS position uplink | Received and decoded correctly; reply received in RX1 |
 
+The LoStik was tested on 24 December 2026; see its [results](pi/node/README.md#status-24-december-2026).
+
 ## Not tested yet
 
 - Ethernet with a cable connected
 - LoRa range
-- The LoStik: a downlink with data, and its reports compared with the network server
 - The PiUPS+ with a battery and input power: switching over, the low-battery shutdown,
   the button and cutting the power. Only communication is tested
 - The touch keypad with a real finger; it was tested with simulated touches

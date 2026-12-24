@@ -80,6 +80,10 @@ Commands follow Microchip's reference DS40001784**G**. Revision B lacks the fram
 | Join (EU868, OTAA) | Accepted at the first request |
 | Three uplinks at SF7, one of them confirmed | Sent; the acknowledgement came with RSSI and SNR |
 | Restart of the program | The session goes on, without a new join |
-| Downlink with data, ADR, a loss of power | Only simulated, ADR not at all |
-| Frame counters and times compared with the network server | Not done yet |
-| Unplugging the LoStik while in use | Only simulated |
+| ADR | The network lowered the power from 14 to 11 dBm, and the node reported it; an uplink with its own data rate goes out with ADR off |
+| Downlink without data | Reported, with RSSI and SNR |
+| RN2483 reset, which clears its session as a loss of power does | Joined anew at the first request, counters from 0 |
+| Downlink with data | Reported with port, content, RSSI and SNR as scheduled on the server |
+| Frame counters, ports and payloads compared with the network server | The same for all three uplinks |
+| Time of an uplink compared with the network server | The same second; the console shows no finer |
+| USB device disconnected in software while in use | Requests refused as `radio`; back by itself, the session goes on |
