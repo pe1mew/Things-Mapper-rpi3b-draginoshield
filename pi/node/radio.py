@@ -222,6 +222,8 @@ class Radio:
             self.note = "keys stored, joining" if kind == "commission" else "setting stored"
             shown = [f"{k} {m[k]}" for k in ("region", "sub_band", "adr", "data_rate", "power_dbm", "duty_cycle") if k in m]
             self.log("keys stored" if kind == "commission" else "settings: " + ", ".join(shown))
+        if kind == "commission":
+            self.tell("hello")          # the DevEUI is only in the node's hello
 
     def on_refused(self, m):
         kind = self.asked.pop(m.get("id"), None)

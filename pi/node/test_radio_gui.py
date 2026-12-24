@@ -102,7 +102,10 @@ class GuiTest(unittest.TestCase):
         self.assertTrue(view.store_button.get_sensitive())
         view.store_button.clicked()
         self.assertEqual(view.app_key.get_text(), "")
-        self.assertTrue(spin(lambda: view.radio.joined and not view.radio.busy))
+        self.assertTrue(spin(lambda: view.radio.joined and not view.radio.busy and "dev_eui" in view.radio.hello))
+        self.assertEqual((view.dev_eui.get_text(), view.join_eui.get_text()), (DEV_EUI, JOIN_EUI))
+        self.assertFalse(view.dev_eui.get_sensitive())
+        self.assertIn("stored", view.app_key.get_placeholder_text())
 
     def free(self, view):
         view.duty_cycle.buttons[False].clicked()
@@ -237,6 +240,16 @@ class GuiTest(unittest.TestCase):
         self.node("LoStik")
         self.node("Dragino")                             # and after a start of the node
         self.assertTrue(spin(lambda: one.radio.ready and other.radio.ready))
+
+    def test_shows_the_euis_of_a_node_with_keys(self):
+        one, _ = self.ready()
+        self.app.close()
+        one, _ = self.open()                             # as after a new start of the program
+        self.assertTrue(spin(lambda: one.radio.ready))
+        self.page(one, "keys")
+        self.assertEqual((one.dev_eui.get_text(), one.join_eui.get_text()), (DEV_EUI, JOIN_EUI))
+        self.assertFalse(one.store_button.get_sensitive())       # without a new AppKey
+        self.shot("euis")
 
 
 if __name__ == "__main__":

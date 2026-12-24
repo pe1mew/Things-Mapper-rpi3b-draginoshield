@@ -102,7 +102,7 @@ WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/1000 python3 radio_gui.py --
 |---|---|
 | Send | Data rate, channel, power, port, payload, acknowledgement, link check; on one radio or on both at the same time |
 | Settings | ADR, data rate and power that apply without a choice on the page Send, duty cycle limit, a new join |
-| Keys | Commissioning, with a hexadecimal keypad on the screen |
+| Keys | DevEUI and JoinEUI, and commissioning, with a hexadecimal keypad on the screen. A stored key cannot be read back |
 | Log | What was sent and received, without keys; gone after Close |
 
 It offers what each node says it can do, so the LoStik has no link check. *Auto* leaves the choice
@@ -250,7 +250,7 @@ and corrected on its development branch unless stated otherwise:
 
 | Test | Result |
 |---|---|
-| Buttons of all pages pressed by a program, two simulated nodes, 4 tests | Pass |
+| Buttons of all pages pressed by a program, two simulated nodes, 5 tests | Pass |
 | *Send on both* with the real radios | Both sent at the same second, uplinks 33 and 28 |
 
 Not tested on air, for both: a command of the network that changes the channels during an uplink on

@@ -151,7 +151,7 @@ class View(Gtk.Box):
     def __init__(self, radio, app):
         super().__init__(spacing=8)
         self.radio, self.app, self.filling, self.power_timer, self.shown_log = radio, app, False, 0, None
-        self.entry = None
+        self.entry = self.known_join_eui = None
 
         self.pages = Gtk.Stack(vhomogeneous=False)
         self.pages.add_titled(self.scrolled(self.send_page()), "send", "Send")
@@ -443,8 +443,13 @@ class View(Gtk.Box):
             ("Radio", hello.get("radio")), ("Program", hello.get("program")), ("Stack", hello.get("stack"))) if value))
 
         # keys
-        self.dev_eui.set_sensitive("dev_eui" not in hello)
-        self.dev_eui.set_placeholder_text(hello.get("dev_eui", ""))
+        self.dev_eui.set_sensitive(r.ready and "dev_eui" not in hello)
+        if hello.get("dev_eui", self.dev_eui.get_text()) != self.dev_eui.get_text():
+            self.dev_eui.set_text(hello["dev_eui"])
+        if settings.get("join_eui", self.known_join_eui) != self.known_join_eui:     # once: it can be changed
+            self.known_join_eui = settings["join_eui"]
+            self.join_eui.set_text(self.known_join_eui)
+        self.app_key.set_placeholder_text("stored, cannot be read back" if settings.get("keys") else "")
         self.keys_text.set_text(
             "" if not r.ready else "This radio is not set up through this program." if not r.can("commission") else
             ("The radio has keys. " if settings["keys"] else "The radio has no keys, or does not tell. ") +
