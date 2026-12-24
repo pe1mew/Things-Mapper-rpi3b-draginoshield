@@ -153,7 +153,7 @@ Memory figures vary by some tens of MB between readings.
 
 - Ethernet with a cable connected
 - LoRa range
-- The LoStik: joining and sending
+- The LoStik: a downlink with data, and its reports compared with the network server
 - The PiUPS+ with a battery and input power: switching over, the low-battery shutdown,
   the button and cutting the power. Only communication is tested
 - The touch keypad with a real finger; it was tested with simulated touches

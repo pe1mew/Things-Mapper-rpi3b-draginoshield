@@ -76,6 +76,10 @@ Commands follow Microchip's reference DS40001784**G**. Revision B lacks the fram
 | Test | Result |
 |---|---|
 | Simulated RN2483, 16 tests | Pass |
-| `check` with the LoStik, firmware 1.0.5 | 45 passed, uplinks skipped |
-| Join, uplinks, downlinks, RSSI and SNR with the LoStik | **Not tested yet**: needs a registration |
+| `check --transmit` with the LoStik, firmware 1.0.5 | 52 passed, 0 failed |
+| Join (EU868, OTAA) | Accepted at the first request |
+| Three uplinks at SF7, one of them confirmed | Sent; the acknowledgement came with RSSI and SNR |
+| Restart of the program | The session goes on, without a new join |
+| Downlink with data, ADR, a loss of power | Only simulated, ADR not at all |
+| Frame counters and times compared with the network server | Not done yet |
 | Unplugging the LoStik while in use | Only simulated |
