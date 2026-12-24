@@ -12,8 +12,10 @@ StateDirectory=things-mapper-node-dragino
 StateDirectoryMode=0700
 # lgpio puts its notification files in the working directory
 WorkingDirectory=/run/things-mapper-node-dragino
-# The receive windows need good timing
-Nice=-10
+# The receive windows need good timing, also when all cores are busy. Below 50, where the
+# kernel handles its interrupts
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=10
 Restart=always
 RestartSec=5
 ProtectSystem=strict

@@ -129,6 +129,10 @@ Microchip's reference DS40001784**G**. Revision B lacks the frame counters and
 - An uplink on a named channel is sent once, also when the network has asked for repeats. The
   channels and the number of repeats that the network has set stay as they are.
 - `sent` comes after the receive windows, about 5 s after the transmission on The Things Network.
+- The program times the receive windows itself, unlike the LoStik. At SF7 a window may open about
+  6 ms late. The service therefore has real-time priority, and the program uses a clock that does
+  not jump when the time of day is set. The Pi has no battery-backed clock, so that happens when
+  it gets internet after a start without.
 - Duty cycle: 1 % over all channels together, or less if the network asks. After an SF7 uplink
   of one byte the next is possible 4.6 s after the start, at SF12 after about two minutes. A
   restart of the program does not shorten the wait; a restart of the Pi does.
@@ -204,6 +208,9 @@ and corrected on its development branch unless stated otherwise:
 | ADR | The network lowered the power from 14 to 12 dBm, and the node reported it |
 | Program killed during an uplink | The session goes on, and the interrupted counter is not used again |
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
+| Time of day moved 10 s forward or back between an uplink and window 1 | Answer received both times; before the change of clock it was missed |
+| Opening of 22 receive windows at SF7, 16 of them with all cores overloaded | All 3 to 4 ms before the answer is due, with and without load |
+| Three uplinks with a link check, all cores overloaded | Two answered in window 1, the third not; cause unknown |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
 Not tested on air, for both: a command of the network that changes the channels during an uplink on

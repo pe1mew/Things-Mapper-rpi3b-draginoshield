@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <random>
 #include <unistd.h>
 
@@ -303,10 +304,18 @@ public:
     std::string radio() override { return "SX1276 (Dragino LoRa/GPS HAT)"; }
 
 private:
-    /* RadioLib waits for the windows in a loop: without this pause it fills a processor core. */
     struct Hal : PiHal {
         using PiHal::PiHal;
+        /* RadioLib waits for the windows in a loop: without this pause it fills a processor core. */
         void yield() override { usleep(200); }
+        /* PiHal takes the time of day. The Pi has no clock of its own, so that can jump when the
+           network sets it, and a jump between an uplink and its windows costs the downlink. */
+        unsigned long millis() override { return micros() / 1000; }
+        unsigned long micros() override {
+            timespec t;
+            clock_gettime(CLOCK_MONOTONIC, &t);
+            return t.tv_sec * 1000000UL + t.tv_nsec / 1000;
+        }
     } hal{0, 2000000};
     Radio radio_{new Module(&hal, NSS, DIO0, RESET, DIO1)};
     std::unique_ptr<Node> node;
@@ -330,7 +339,7 @@ private:
         store(Node::nonces, Node::session);
     }
 
-    /* RadioLib's times are 32 bits of milliseconds of the system clock. */
+    /* RadioLib's times are milliseconds of the clock in Hal. */
     double when(RadioLibTime_t time) { return now() - uint32_t(hal.millis() - time) / 1000.0; }
 
     bool transmitted(int16_t state, RadioLibTime_t before) {
