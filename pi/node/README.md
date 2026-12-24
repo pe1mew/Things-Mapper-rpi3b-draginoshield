@@ -136,11 +136,14 @@ git add RadioLib
 ```
 
 Read the release notes first and repeat `check --transmit`: `stack_radiolib.cpp` uses protected
-members of `LoRaWANNode`, and 8.0.0 changed the storage of sessions. Known in 8.0.0 and
-corrected on its development branch:
+members of `LoRaWANNode`, and 8.0.0 changed the storage of sessions. Known in 8.0.0,
+and corrected on its development branch unless stated otherwise:
 
 - The session stored right after a join is not marked as active. This program stores it again.
 - A downlink event gives its frequency in the wrong unit. This program reads the channel.
+- On the SX1276 the end of an empty receive window is not noticed: the signal comes on DIO1, and
+  RadioLib watches DIO0 only. At SF11 and SF12 the first window then runs past the second. This
+  program watches both pins. Not corrected on the development branch on 24 December 2026.
 - Channels added by the network are not switched on again when ADR falls back to the defaults
   (`952d116e`); very long MAC commands from the network can overflow a buffer (`01940adc`).
   Neither is worked around here.
@@ -174,6 +177,7 @@ corrected on its development branch:
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
 | SF8, SF10 and SF11 with a link check | All answered in window 1, by 8 or 9 gateways |
 | SF12, confirmed | Acknowledged |
+| Downlink of 60 bytes after an uplink at SF12 | Received whole in window 2, SF9 on 869.525 MHz |
 | Payloads of 50 and 242 bytes at SF7, 51 bytes at SF12 | Acknowledged; one byte over the limit is refused |
 | Channels, 13 uplinks at SF7 | All eight used; none again before the others had their turn |
 | Downlink with data | Port and content as scheduled on the server; reported with RSSI, SNR and window 1 |
@@ -182,4 +186,4 @@ corrected on its development branch:
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
-Not tested on air: receive window 2 and commissioning by hand: the keys and join counter were taken over from the test node.
+Not tested on air: commissioning by hand. The keys and join counter were taken over from the test node.

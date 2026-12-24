@@ -79,6 +79,22 @@ private:
     }
 };
 
+/* RadioLib 8.0.0 waits for an interrupt on DIO0 only, but this chip reports on DIO1 that nothing was
+ * received. Without it the first window stays open for the longest message, at SF11 and SF12 past
+ * the start of the second. */
+class Radio : public SX1276 {
+public:
+    using SX1276::SX1276;
+    void setIrqAction(void (*action)(void), bool rising = true) override {
+        SX1276::setIrqAction(action, rising);
+        setDio1Action(action, getMod()->hal->GpioInterruptRising);
+    }
+    void clearIrqAction() override {
+        SX1276::clearIrqAction();
+        clearDio1Action();
+    }
+};
+
 class RadioLibStack : public Stack {
 public:
     std::string begin() override {
@@ -240,7 +256,7 @@ private:
         using PiHal::PiHal;
         void yield() override { usleep(200); }
     } hal{0, 2000000};
-    SX1276 radio_{new Module(&hal, NSS, DIO0, RESET, DIO1)};
+    Radio radio_{new Module(&hal, NSS, DIO0, RESET, DIO1)};
     std::unique_ptr<Node> node;
     Keys keys;
     std::optional<uint32_t> lastDown;
