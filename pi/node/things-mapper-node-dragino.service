@@ -1,0 +1,25 @@
+[Unit]
+Description=Things Mapper: node program for the Dragino LoRa/GPS HAT
+
+[Service]
+ExecStart=/usr/local/lib/things-mapper-node-dragino/things-mapper-dragino
+DynamicUser=yes
+Group=things-mapper
+SupplementaryGroups=gpio spi
+RuntimeDirectory=things-mapper-node-dragino
+RuntimeDirectoryMode=0750
+StateDirectory=things-mapper-node-dragino
+StateDirectoryMode=0700
+# lgpio puts its notification files in the working directory
+WorkingDirectory=/run/things-mapper-node-dragino
+# The receive windows need good timing
+Nice=-10
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

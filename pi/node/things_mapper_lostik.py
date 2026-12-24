@@ -95,6 +95,30 @@ class Stick:
                 self.lines.append((now(), line))
 
     def command(self, text, timeout=1.0):
+        """Once in a few thousand commands the RN2483 does not answer. Reading and setting
+        are then repeated; a join or uplink never is, because it might go on air."""
+        if text.split()[1] not in ("get", "set"):
+            return self.once(text, timeout)
+        try:
+            return self.once(text, 0.4)
+        except RadioError as e:
+            log.info("LoStik: %s; asking again", e)
+        try:
+            self.once("", 0.2)                 # it may still be waiting for the end of the line
+        except RadioError:
+            self.wake()
+        return self.once(text, 0.4)
+
+    def wake(self):
+        """The line may be stuck: only opening the port anew helps then. A break and 'U' let the
+        RN2483 measure the speed again."""
+        self.serial.close()
+        self.serial.open()
+        self.serial.send_break(0.05)
+        self.serial.write(b"U")
+        time.sleep(0.1)
+
+    def once(self, text, timeout):
         log.debug("> %s", re.sub(r"(key) .*", r"\1 (hidden)", text))
         self.read()
         self.lines.clear()
@@ -187,10 +211,8 @@ class Node:
         self.stick.serial.reset_input_buffer()
         try:
             answer = self.stick.command("sys get ver")
-        except RadioError:                             # wrong speed: a break and 'U' let it measure again
-            self.stick.serial.send_break(0.05)
-            self.stick.serial.write(b"U")
-            time.sleep(0.1)
+        except RadioError:
+            self.stick.wake()
             answer = self.stick.command("sys get ver")
         if not answer.startswith("RN2483"):
             # The first answer can be spoiled by what another program left behind

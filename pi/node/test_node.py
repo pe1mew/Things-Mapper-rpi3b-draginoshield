@@ -36,6 +36,7 @@ class FakeRN2483:
         self.commands = []
         self.transmitted = []
         self.results = []           # second answers to come, else accepted / mac_tx_ok
+        self.lost = None            # a command of which the line ending is lost once
         self.first = {}             # first answers to override, by command
         self.key = None
         self.reset()
@@ -66,6 +67,9 @@ class FakeRN2483:
             buffer += os.read(self.master, 1024)
             while b"\r\n" in buffer:
                 line, buffer = buffer.split(b"\r\n", 1)
+                if self.lost and line.startswith(self.lost):
+                    self.lost, buffer = None, line + buffer
+                    break
                 self.command(line.decode())
 
     def command(self, line):
@@ -275,6 +279,18 @@ class NodeTest(unittest.TestCase):
         sent, rest, _ = self.send(link, confirmed=True)                # no acknowledgement
         self.assertEqual((sent["type"], sent["confirmed"], rest), ("sent", True, []))
         self.assertIn("mac tx cnf 1 00", self.stick.commands)
+        self.faults(link)
+
+    def test_lost_command_is_repeated(self):
+        link = self.joined()
+        self.stick.lost = b"mac set dr"
+        self.assertEqual(self.send(link)[0]["type"], "sent")
+        self.assertIsNone(self.stick.lost)
+        self.stick.lost = b"mac tx"                   # this one might be on air: never twice
+        count = len(self.stick.transmitted)
+        self.assertEqual(self.send(link)[0]["reason"], "radio")
+        time.sleep(1.5)
+        self.assertEqual(len(self.stick.transmitted), count)
         self.faults(link)
 
     def test_busy_and_limit(self):

@@ -7,6 +7,9 @@ session.bin
 # Build output
 *.o
 /preliminary/RadioLib/
+/pi/node/dragino/build/
+/pi/node/dragino/things-mapper-dragino
+/pi/node/dragino/things-mapper-fake
 /preliminary/gnss-demo/gnssGUI
 /preliminary/lorawan-node/radiolib-classA
 

@@ -107,10 +107,12 @@ Log: `journalctl -u things-mapper-ups`. Tests without hardware: `python3 ups/tes
 
 ### `node.sh`
 
-Installs a node program for a LoStik (RN2483) on USB. It offers the
+Installs a node program: `lostik` for a LoStik (RN2483) on USB, `dragino` for the LoRa/GPS
+HAT. Both offer the
 [node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md)
-of Things Mapper on a local socket. A second program plays the mapper, to demonstrate the
-interface and to verify a node. See [`pi/node`](pi/node/README.md).
+of Things Mapper, each on its own local socket. A third program plays the mapper, to
+demonstrate the interface and to verify a node. See [`pi/node`](pi/node/README.md). The
+program for the HAT uses RadioLib as a submodule: clone with `--recurse-submodules`.
 
 ### LoRaWAN node
 
@@ -149,7 +151,7 @@ Memory figures vary by some tens of MB between readings.
 | LoRaWAN join (EU868) | Accepted through a gateway |
 | GPS position uplink | Received and decoded correctly; reply received in RX1 |
 
-The LoStik was tested on 24 December 2026; see its [results](pi/node/README.md#status-24-december-2026).
+The node programs for the HAT and the LoStik were tested on 24 December 2026; see the [results](pi/node/README.md#status-24-december-2026).
 
 ## Not tested yet
 

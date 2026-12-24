@@ -1,0 +1,3 @@
+[submodule "pi/node/dragino/RadioLib"]
+	path = pi/node/dragino/RadioLib
+	url = https://github.com/jgromes/RadioLib.git

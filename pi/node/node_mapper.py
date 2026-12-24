@@ -4,11 +4,11 @@
   node_mapper.py demo [-n COUNT] [-i SECONDS] [-r SF7BW125] [-p DBM] [-c]
                                      send uplinks and show what the node reports
   node_mapper.py check [--transmit]  verify the node against the contract
-  node_mapper.py commission          give the node its JoinEUI and AppKey, wait for the join
+  node_mapper.py commission          give the node its keys, wait for the join
   node_mapper.py watch               only show what the node reports
 
 demo and check --transmit use the radio; check alone does not. Works with every node program
-that offers the interface on a local socket, not only the one for the LoStik.
+that offers the interface on a local socket: name it with --socket, or with --dragino.
 """
 import argparse
 import collections
@@ -231,20 +231,24 @@ def uplink(link, members):
     return outcome
 
 
-def commission(link, _):
+def commission(link, options):
     hello, state, settings = introduce(link)
     if "commission" not in hello["can"]:
         sys.exit("This node is not set up through the mapper.")
-    print("\nRegister the device on the network server first, with the DevEUI above,\n"
-          "LoRaWAN 1.0.2 and Europe 863-870 MHz. The keys go to the node only.\n"
+    print("\nRegister the device on the network server first, for Europe 863-870 MHz"
+          + (" and\nwith the DevEUI above. " if "dev_eui" in hello else ". ") + "The keys go to the node only.\n"
           "Keys that are in the node now cannot be read back and will be replaced.\n")
     if settings["keys"] and input("The node has keys already. Replace them? (yes/no) ") != "yes":
         return
-    join_eui = input("JoinEUI (16 digits): ")
-    app_key = getpass.getpass("AppKey (32 digits, not shown): ")
-    join_eui, app_key = ("".join(x.split()).upper() for x in (join_eui, app_key))
-    number = link.tell("commission", join_eui=join_eui, app_key=app_key)
-    del app_key
+    members = {}
+    if "dev_eui" not in hello:
+        members["dev_eui"] = input("DevEUI (16 digits): ")
+    members["join_eui"] = input("JoinEUI (16 digits): ")
+    members["app_key"] = getpass.getpass("AppKey (32 digits, not shown): ")
+    if options.nwk_key:
+        members["nwk_key"] = getpass.getpass("NwkKey (32 digits, not shown): ")
+    number = link.tell("commission", **{k: "".join(v.split()).upper() for k, v in members.items()})
+    del members
     reply = link.answer(number, ("settings", "refused"), 10)
     if reply is None or reply["type"] == "refused":
         sys.exit("Refused: " + (reply or {}).get("text", "no answer"))
@@ -473,6 +477,7 @@ def check_uplinks(c, link, hello, rates):
 
     options["confirmed"] = "confirmed" in hello["can"]
     if options["confirmed"]:
+        link.until(lambda m: False, link.greet()[1].get("wait_ms", 0) / 1000 + 0.2)
         number = link.tell("send", port=1, payload="00", **options)
         second = link.tell("send", port=1, payload="00", **options)
         seen = link.until(lambda m: m["type"] == "state" and not m["busy"] or m["type"] == "refused"
@@ -490,10 +495,27 @@ def check_uplinks(c, link, hello, rates):
             else:
                 c.skip("5.6  acknowledgement", "no answer from the network; not a fault of the node")
 
+    if "link_check" in hello["can"]:
+        options.pop("confirmed")
+        for _ in range(2):                       # once more after waiting for the radio rules
+            link.tell("send", port=1, payload="00", link_check=True, **options)
+            seen = link.until(lambda m: m["type"] == "state" and not m["busy"] or m["type"] == "refused", 40)
+            if not seen[-1] or seen[-1].get("reason") != "limit":
+                break
+            link.until(lambda m: False, seen[-1].get("wait_ms", 0) / 1000 + 0.2)
+        kinds = [m and m["type"] for m in seen]
+        if kinds == ["sent", "state"]:
+            c.skip("5.7  link check", "no answer from the network; not a fault of the node")
+        else:
+            c.result("5.7  the answer to a link check follows received",
+                     kinds == ["sent", "received", "link_check", "state"] and seen[2]["fcnt_up"] == seen[0]["fcnt"], str(kinds))
+
 
 def main():
     parser = argparse.ArgumentParser(description="Plays the mapper against a node on the node interface " + VERSION)
-    parser.add_argument("--socket", default="/run/things-mapper-node/node.sock")
+    parser.add_argument("--socket", default="/run/things-mapper-node/node.sock", help="default: that of the LoStik")
+    parser.add_argument("--dragino", dest="socket", action="store_const",
+                        const="/run/things-mapper-node-dragino/node.sock", help="the node program of the Dragino HAT")
     commands = parser.add_subparsers(dest="command", required=True)
     p = commands.add_parser("demo", help="send uplinks and show the reports (uses the radio)")
     p.add_argument("-n", "--count", type=int, default=5)
@@ -503,8 +525,9 @@ def main():
     p.add_argument("-c", "--confirmed", action="store_true",
                    help="ask for an acknowledgement; The Things Network allows 10 downlinks a day")
     p = commands.add_parser("check", help="verify the node against the contract")
-    p.add_argument("--transmit", action="store_true", help="also send three uplinks")
-    commands.add_parser("commission", help="give the node its keys")
+    p.add_argument("--transmit", action="store_true", help="also send three or four uplinks")
+    p = commands.add_parser("commission", help="give the node its keys")
+    p.add_argument("--nwk-key", action="store_true", help="ask for a NwkKey too, for a device registered as LoRaWAN 1.1")
     commands.add_parser("watch", help="only show what the node reports")
     options = parser.parse_args()
     try:
