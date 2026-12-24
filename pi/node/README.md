@@ -171,10 +171,10 @@ corrected on its development branch:
 | Join (EU868, OTAA) | Accepted at the first request |
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
 | SF12, confirmed | Acknowledged |
+| Downlink with data | Port and content as scheduled on the server; reported with RSSI, SNR and window 1 |
 | ADR | The network lowered the power from 14 to 12 dBm, and the node reported it |
 | Program killed during an uplink | The session goes on, and the interrupted counter is not used again |
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
-Not tested on air: a downlink with data, SF8, SF10 and SF11, receive window 2, a payload over 11
-bytes, and commissioning by hand: the keys and join counter were taken over from the test node.
+Not tested on air: SF8, SF10 and SF11, receive window 2, a payload over 11 bytes, and commissioning by hand: the keys and join counter were taken over from the test node.
