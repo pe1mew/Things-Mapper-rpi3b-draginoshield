@@ -210,7 +210,7 @@ and corrected on its development branch unless stated otherwise:
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Time of day moved 10 s forward or back between an uplink and window 1 | Answer received both times; before the change of clock it was missed |
 | Opening of 22 receive windows at SF7, 16 of them with all cores overloaded | All 3 to 4 ms before the answer is due, with and without load |
-| Three uplinks with a link check, all cores overloaded | Two answered in window 1, the third not; cause unknown |
+| Three uplinks with a link check, all cores overloaded | Two answered in window 1. The third uplink did not reach the network server, so there was no answer to receive |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
 Not tested on air, for both: a command of the network that changes the channels during an uplink on
