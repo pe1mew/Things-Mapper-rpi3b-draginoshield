@@ -25,7 +25,7 @@ Once in use, the PiUPS+ has to feed everything, or the screen goes dark when inp
 | Load | Fed from |
 |---|---|
 | Pi and Dragino | GPIO header, through the PiUPS+ |
-| Display | GPIO header: 5 V on pin 2 or 4, ground on pin 6 |
+| Display | GPIO header or a USB port of the Pi, see [below](#display-power) |
 
 Planned, not done yet; see the [status](piups-plus/README.md). Today a micro USB splitter feeds the Pi and the display. Remove both of its plugs when
 the PiUPS+ takes over: a second supply hides a power failure from the UPS and lets the
@@ -33,6 +33,34 @@ Pi run on after the UPS has switched off. Change the wiring with all power off a
 battery disconnected, and check that the pins can still be reached under the Dragino.
 
 The Pi, the Dragino and the display together must stay below the 2 A of the PiUPS+.
+
+### Display power
+
+Not tested yet. The Pi uses the driver of the official Raspberry Pi 7-inch touch
+display; the wiring below assumes that display or a close copy. The DSI ribbon cable
+stays connected: it carries the picture and touch.
+
+**Option 1, preferred: GPIO header**, with two jumper wires:
+
+| Display board | Pi header |
+|---|---|
+| 5V | Pin 2 or 4 |
+| GND | Pin 6 |
+
+- Follow the labels on the display board, not the pin order. SDA and SCL stay empty.
+- Swapping 5V and GND can destroy the display and the Pi.
+- The Dragino may cover these pins. Then a stacking header with long pins is needed
+  between the PiUPS+ and the Dragino.
+
+**Option 2, easiest: USB cable** from a USB port of the Pi to the micro USB input of the
+display. Use a short, good cable. The display needs roughly 0.5 A (estimate). Check that
+picture and touch still work after a restart: the Pi may briefly switch USB power off
+while starting.
+
+For both options:
+
+- Disconnect all power first, including the battery.
+- Use only one power source for the display, so remove the splitter from it.
 
 ## Manufacturers' files
 
