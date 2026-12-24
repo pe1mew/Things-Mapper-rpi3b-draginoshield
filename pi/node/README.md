@@ -191,7 +191,7 @@ and corrected on its development branch unless stated otherwise:
 | `check --transmit` with interface 0.2, RadioLib 8.0.0 | 52 passed, 0 failed |
 | Commissioning by hand, a new device with an AppKey | Joined at the first request, 5 s after the keys were entered; no key in the log |
 | Two uplinks on that device, the program restarted in between | Counters 0 and 1; the second answered, by 6 gateways |
-| One uplink on each of the eight channels | Sent and reported on that channel; not compared with the network server |
+| One uplink on each of the eight channels, in mixed order, compared with the network server | The same frequency, counter and payload for all eight; each heard by several gateways. Afterwards the channel list is as before |
 | RadioLib with a dummy radio, three repeats asked for | A normal uplink goes out three times, one on a named channel once |
 | Join (EU868, OTAA) | Accepted at the first request |
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
