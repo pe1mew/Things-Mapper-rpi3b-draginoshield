@@ -127,9 +127,10 @@ private:
     }
 };
 
-/* RadioLib 8.0.0 waits for an interrupt on DIO0 only, but this chip reports on DIO1 that nothing was
- * received. Without it the first window stays open for the longest message, at SF11 and SF12 past
- * the start of the second. */
+/* RadioLib's LoRaWAN expects all interrupts on one pin; its wiki (LoRaWAN: radio compatibility) has
+ * DIO0 and DIO1 of this chip wired together. The HAT has them on separate pins, so both are watched
+ * here. DIO1 reports that nothing was received: without it the first window stays open for the longest
+ * message, at SF11 and SF12 past the start of the second. */
 class Radio : public SX1276 {
 public:
     using SX1276::SX1276;

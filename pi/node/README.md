@@ -202,12 +202,17 @@ and corrected on its development branch unless stated otherwise:
 
 - The session stored right after a join is not marked as active. This program stores it again.
 - A downlink event gives its frequency in the wrong unit. This program reads the channel.
-- On the SX1276 the end of an empty receive window is not noticed: the signal comes on DIO1, and
-  RadioLib watches DIO0 only. At SF11 and SF12 the first window then runs past the second. This
-  program watches both pins. Not corrected on the development branch on 24 December 2026.
 - Channels added by the network are not switched on again when ADR falls back to the defaults
   (`952d116e`); very long MAC commands from the network can overflow a buffer (`01940adc`).
   Neither is worked around here.
+
+A documented limit of RadioLib, not a fault: its LoRaWAN part expects all interrupts of the radio on
+one pin, but the SX1276 reports a received message on DIO0 and an empty window on DIO1. The RadioLib
+wiki therefore [requires DIO0 and DIO1 to be connected](https://github.com/jgromes/RadioLib/wiki/LoRaWAN:-radio-compatibility).
+On the HAT they go to separate pins of the Pi, so this program watches both pins instead. Without
+that the first window stays open too long, at SF11 and SF12 past the second. **Keep this when
+updating RadioLib.** The wiki also advises against the FSK data rate on this radio; the program
+does not offer it.
 
 ## Status (24 December 2026)
 
