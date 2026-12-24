@@ -174,6 +174,7 @@ corrected on its development branch:
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
 | SF8, SF10 and SF11 with a link check | All answered in window 1, by 8 or 9 gateways |
 | SF12, confirmed | Acknowledged |
+| Payloads of 50 and 242 bytes at SF7, 51 bytes at SF12 | Acknowledged; one byte over the limit is refused |
 | Channels, 13 uplinks at SF7 | All eight used; none again before the others had their turn |
 | Downlink with data | Port and content as scheduled on the server; reported with RSSI, SNR and window 1 |
 | ADR | The network lowered the power from 14 to 12 dBm, and the node reported it |
@@ -181,4 +182,4 @@ corrected on its development branch:
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
-Not tested on air: receive window 2, a payload over 11 bytes, and commissioning by hand: the keys and join counter were taken over from the test node.
+Not tested on air: receive window 2 and commissioning by hand: the keys and join counter were taken over from the test node.
