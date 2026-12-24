@@ -47,6 +47,7 @@ struct Uplink {
     std::vector<uint8_t> payload;
     int port = 1;
     std::optional<int> dr, power;              // empty: as ADR says
+    std::optional<uint32_t> frequency;         // Hz; empty: the stack picks the channel. Else sent once
     bool confirmed = false, linkCheck = false;
 };
 
@@ -57,6 +58,7 @@ struct Status {
     int dr = 5, power = 14;
     double dutyLimit = 0.01;                   // set by the region, or stricter by the network
     double rxDelay = 1;
+    std::vector<uint32_t> frequencies;         // Hz, of the channels the network allows now
 };
 
 /* join() and send() last until the receive windows are closed. While they run, nothing else of the

@@ -67,6 +67,9 @@ def errors(value, schema, where="line"):
             if isinstance(value, list):
                 for item in value:
                     found += errors(item, rule, f"entry of {where}")
+        elif key == "uniqueItems":
+            if isinstance(value, list) and any(same(a, b) for i, a in enumerate(value) for b in value[:i]):
+                found.append(f"{where} has an entry twice")
         elif key == "contains":
             if isinstance(value, list) and all(errors(item, rule) for item in value):
                 found.append(f"{where} lacks an entry")

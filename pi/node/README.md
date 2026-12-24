@@ -2,7 +2,7 @@
 
 Two node programs and a test mapper for the Things Mapper
 [node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md),
-version **0.2**, for demonstration and verification:
+version **0.3**, for demonstration and verification:
 
 | File | Purpose |
 |---|---|
@@ -11,7 +11,7 @@ version **0.2**, for demonstration and verification:
 | `node_mapper.py` | Plays the mapper: `demo`, `check`, `commission`, `watch`. Works with any node program on a socket |
 | `contract.py` | Checks lines against the schema |
 | `test_node.py`, `test_dragino.py` | Tests with a simulated radio (Linux) |
-| `node-interface.schema.json`, `node-interface.examples.txt` | Copied unchanged from Things-Mapper commit `efee0c8`, GPL-3.0-only |
+| `node-interface.schema.json`, `node-interface.examples.txt` | Copied unchanged from Things-Mapper commit `a0dfc97`, GPL-3.0-only |
 
 Each has its own radio, service and DevEUI, and they can run side by side. `node_mapper.py`
 talks to the LoStik; for the HAT add `--dragino` before the command.
@@ -72,11 +72,12 @@ in `preliminary`, and do not give both the same device.
 ```sh
 python3 node_mapper.py demo                    # 5 uplinks, 20 s apart
 python3 node_mapper.py demo -n 3 -r SF9BW125 -c  # SF9, ask for an acknowledgement
+python3 node_mapper.py demo --channels         # one uplink on each channel
 python3 node_mapper.py check                   # against the contract, does not transmit
-python3 node_mapper.py check --transmit        # also three or four uplinks
+python3 node_mapper.py check --transmit        # also four or five uplinks
 python3 node_mapper.py watch                   # the bare lines
 python3 node_mapper.py --dragino check         # the same for the HAT
-python3 test_node.py                           # simulated LoStik, about 30 s
+python3 test_node.py                           # simulated LoStik, about 15 s
 make -C dragino fake && python3 test_dragino.py  # simulated HAT, about 20 s
 ```
 
@@ -85,11 +86,17 @@ costs a downlink, and The Things Network allows 10 a day.
 
 ## What the LoStik node does and does not
 
-- Offers `send`, `data_rate`, `power`, `confirmed`, `commission`, `join`, `snr`. Settable are
-  `adr`, `data_rate`, `power_dbm`, `duty_cycle`. EU868 only; powers 2, 5, 8, 11 and 14 dBm.
+- Offers `send`, `data_rate`, `power`, `frequency`, `confirmed`, `commission`, `join`, `snr`.
+  Settable are `adr`, `data_rate`, `power_dbm`, `duty_cycle`. EU868 only; powers 2, 5, 8, 11 and 14 dBm.
 - No `link_check`: the RN2483 asks at an interval, not per uplink. No `own_position`: the mapper
   reads the GPS.
-- Leaves out frequency and receive window, which the RN2483 does not tell.
+- Leaves out the receive window, which the RN2483 does not tell, and the frequency, unless the
+  mapper named it.
+- For an uplink on a named channel the other channels are switched off, and on again afterwards.
+  The network uses the same switches, so the program compares them after an answer and keeps what
+  the network changed. The choice is stored first: after a crash the channels come back too.
+- The RN2483 has no command against the repeats that the network can ask for with ADR. Once that
+  has happened, a named channel is refused until the next join, except for a confirmed uplink.
 - `sent` comes after the receive windows. Its time is estimated: the answer `ok` plus the
   calculated airtime. MAC commands that the RN2483 adds to a frame are not counted.
 - A confirmed uplink is sent once, without repeats, which would come from another place.
@@ -108,13 +115,15 @@ Microchip's reference DS40001784**G**. Revision B lacks the frame counters and
 
 ## What the Dragino node does and does not
 
-- Offers `send`, `data_rate`, `power`, `confirmed`, `link_check`, `commission`, `join`, `snr`.
-  Settable are `adr`, `data_rate`, `power_dbm`, `duty_cycle`. EU868 only; powers 2 to 14 dBm in
+- Offers `send`, `data_rate`, `power`, `frequency`, `confirmed`, `link_check`, `commission`,
+  `join`, `snr`. Settable are `adr`, `data_rate`, `power_dbm`, `duty_cycle`. EU868 only; powers 2 to 14 dBm in
   steps of 2.
 - No `own_position`: the GPS on the HAT belongs to the mapper, and this program never opens it.
 - Reports frequency and receive window, and the measured end of the transmission.
-- The channels take turns as long as data rate and power stay the same; a change starts a new
-  round.
+- The channels take turns as long as data rate and power stay the same; a change or an uplink on
+  a named channel starts a new round.
+- An uplink on a named channel is sent once, also when the network has asked for repeats. The
+  channels and the number of repeats that the network has set stay as they are.
 - `sent` comes after the receive windows, about 5 s after the transmission on The Things Network.
 - Duty cycle: 1 % over all channels together, or less if the network asks. After an SF7 uplink
   of one byte the next is possible 4.6 s after the start, at SF12 after about two minutes. A
@@ -154,8 +163,10 @@ and corrected on its development branch unless stated otherwise:
 
 | Test | Result |
 |---|---|
-| Simulated RN2483, 17 tests | Pass |
-| `check --transmit` with the LoStik, firmware 1.0.5 | 52 passed, 0 failed |
+| Simulated RN2483, 21 tests | Pass |
+| `check` with interface 0.3 | 47 passed, 0 failed |
+| `check --transmit` with interface 0.2, firmware 1.0.5 | 52 passed, 0 failed |
+| One uplink on each of the eight channels | Sent, and all channels on again; not compared with the network server |
 | Join (EU868, OTAA) | Accepted at the first request |
 | Three uplinks at SF7, one of them confirmed | Sent; the acknowledgement came with RSSI and SNR |
 | Restart of the program | The session goes on, without a new join |
@@ -171,8 +182,11 @@ and corrected on its development branch unless stated otherwise:
 
 | Test | Result |
 |---|---|
-| Simulated radio, 11 tests | Pass |
-| `check --transmit` with the HAT, RadioLib 8.0.0 | 52 passed, 0 failed |
+| Simulated radio, 12 tests | Pass |
+| `check` with interface 0.3 | 46 passed, 0 failed |
+| `check --transmit` with interface 0.2, RadioLib 8.0.0 | 52 passed, 0 failed |
+| One uplink on each of the eight channels | Sent and reported on that channel; not compared with the network server |
+| RadioLib with a dummy radio, three repeats asked for | A normal uplink goes out three times, one on a named channel once |
 | Join (EU868, OTAA) | Accepted at the first request |
 | Eight uplinks at SF7 with a link check | All answered in window 1, by 5 to 7 gateways |
 | SF8, SF10 and SF11 with a link check | All answered in window 1, by 8 or 9 gateways |
@@ -186,4 +200,5 @@ and corrected on its development branch unless stated otherwise:
 | Uplinks on the HAT and the LoStik at the same time | Both sent and reported |
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
-Not tested on air: commissioning by hand. The keys and join counter were taken over from the test node.
+Not tested on air, for both: a command of the network that changes the channels during an uplink on
+a named channel. For the HAT also commissioning by hand: the keys and join counter were taken over from the test node.

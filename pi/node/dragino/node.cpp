@@ -1,11 +1,12 @@
 /* Node program: connects the radio of the Dragino LoRa/GPS HAT to the Things Mapper node
- * interface 0.2, on a Unix socket. EU868, class A.
+ * interface 0.3, on a Unix socket. EU868, class A.
  * Contract: document 11 of https://github.com/pe1mew/Things-Mapper
  *
  *   things-mapper-dragino [--socket PATH] [--state FILE]
  *
  * One thread runs the interface. A second one runs one join or uplink at a time, because the
  * stack returns only after the receive windows. */
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <csignal>
@@ -30,7 +31,7 @@
 
 using json = nlohmann::ordered_json;
 
-static const char* const VERSION = "0.2";
+static const char* const VERSION = "0.3";
 static const std::vector<std::string> DATA_RATES = {"SF12BW125", "SF11BW125", "SF10BW125",
                                                     "SF9BW125",  "SF8BW125",  "SF7BW125"};
 static const size_t MAX_PAYLOAD[] = {51, 51, 51, 115, 242, 242};
@@ -400,12 +401,12 @@ private:
         json m = {{"type", "hello"}, {"version", VERSION}};
         if (keys) m["dev_eui"] = number(keys->devEui, 16);
         m["region"] = "EU868";
-        m["can"] = {"send", "data_rate", "power", "confirmed", "link_check", "commission", "join", "snr"};
+        m["can"] = {"send", "data_rate", "power", "frequency", "confirmed", "link_check", "commission", "join", "snr"};
         m["settable"] = {"adr", "data_rate", "power_dbm", "duty_cycle"};
         m["data_rates"] = DATA_RATES;
         m["power_min_dbm"] = POWER_MIN;
         m["power_max_dbm"] = POWER_MAX;
-        m["program"] = "things-mapper-dragino 0.1";
+        m["program"] = "things-mapper-dragino 0.2";
         m["stack"] = stack->name();
         m["radio"] = stack->radio();
         send(m);
@@ -419,6 +420,7 @@ private:
         json m = {{"type", "state"}, {"busy", operation != nullptr}};
         m.update(radioState(status, status.joined ? "joined" : joining ? "joining" : "not_joined", false, false));
         if (!operation) m["wait_ms"] = ms(wait());
+        if (status.joined) m["frequencies_hz"] = status.frequencies;
         send(m);
     }
 
@@ -507,6 +509,11 @@ private:
         u.port = m["port"];
         u.dr = dataRate(m);
         u.power = power(m);
+        if (m.contains("frequency_hz")) {
+            if (!m["frequency_hz"].is_number_unsigned()) throw Refuse{"not_possible", "frequency_hz has the wrong type"};
+            uint64_t hz = m["frequency_hz"];
+            u.frequency = hz > UINT32_MAX ? 0 : hz;  // 0 is never in the list
+        }
         u.confirmed = flag(m, "confirmed", false);
         u.linkCheck = flag(m, "link_check", false);
         o->adr = settings.adr && !u.dr && !u.power;
@@ -517,6 +524,9 @@ private:
         if (u.payload.size() > MAX_PAYLOAD[u.dr.value_or(5)]) throw Refuse{"not_possible", "payload too long for the data rate"};
         ready();
         if (!status.joined) throw Refuse{"not_joined"};
+        const auto& f = status.frequencies;
+        if (u.frequency && std::find(f.begin(), f.end(), *u.frequency) == f.end())
+            throw Refuse{"not_possible", "the network does not allow this channel now"};
         if (wait() > 0) throw Refuse{"limit", "duty cycle", wait()};
         o->devAddr = number(status.devAddr, 8);
         o->expected = now() + airtime(u.dr.value_or(status.dr), 13 + u.payload.size()) + status.rxDelay + 2;

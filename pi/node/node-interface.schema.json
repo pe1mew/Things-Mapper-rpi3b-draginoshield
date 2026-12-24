@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Things Mapper node interface, version 0.2",
+  "title": "Things Mapper node interface, version 0.3",
   "$comment": "SPDX-License-Identifier: GPL-3.0-only. Additional permission: see license.md (GPLv3 section 7). The contract is 11-node-interface.md; where the two differ, the contract holds. One line is one object. Check a line from the mapper against #/$defs/from_mapper and one from the node against #/$defs/from_node. Unknown members are allowed; a line with an unknown type is ignored before it is checked.",
   "anyOf": [{"$ref": "#/$defs/from_mapper"}, {"$ref": "#/$defs/from_node"}],
   "$defs": {
@@ -42,6 +42,7 @@
         "port": {"type": "integer", "minimum": 1, "maximum": 223},
         "data_rate": {"type": "string", "pattern": "^(SF[0-9]{1,2}BW[0-9]{2,4}|FSK[0-9]+)$"},
         "power_dbm": {"type": "number"},
+        "frequency_hz": {"type": "integer", "minimum": 1},
         "confirmed": {"type": "boolean"},
         "link_check": {"type": "boolean"}
       },
@@ -167,6 +168,7 @@
         "data_rate": {"type": "string", "pattern": "^(SF[0-9]{1,2}BW[0-9]{2,4}|FSK[0-9]+)$"},
         "power_dbm": {"type": "number"},
         "duty_cycle": {"type": "boolean"},
+        "frequencies_hz": {"type": "array", "items": {"type": "integer", "minimum": 1}, "uniqueItems": true},
         "wait_ms": {"type": "integer", "minimum": 0},
         "airtime_ms": {"type": "integer", "minimum": 0},
         "downlinks": {"type": "integer", "minimum": 0},

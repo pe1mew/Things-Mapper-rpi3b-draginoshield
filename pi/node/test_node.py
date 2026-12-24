@@ -15,6 +15,7 @@ import threading
 import time
 import tty
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 import contract
 import node_mapper
@@ -55,6 +56,7 @@ class FakeRN2483:
         self.values = {"adr": "on", "dr": "0", "pwridx": "1", "ar": "off", "retx": "7", "linkchk": "0",
                        "deveui": "0004A30B00112233", "appeui": "0" * 16, "band": "868", "rxdelay1": "1000"}
         self.channels = {i: [868100000 + 200000 * i, 302, "on"] for i in range(3)}
+        self.flags, self.on_air, self.rates = 0, [], "0 5"
 
     def say(self, text):
         os.write(self.master, text.encode() + b"\r\n")
@@ -80,7 +82,8 @@ class FakeRN2483:
         if line == "sys get vdd":
             return self.say("3263")
         if line == "mac get status":
-            return self.say(f"{0x10 if self.joined else 0:08X}")
+            flags, self.flags = self.flags, 0
+            return self.say(f"{flags | (0x10 if self.joined else 0):08X}")
         if line == "mac get upctr":
             return self.say(str(self.up))
         if line == "mac get dnctr":
@@ -92,6 +95,8 @@ class FakeRN2483:
         if line == "radio get snr":
             return self.say("7")
         if w[:3] == ["mac", "get", "ch"]:
+            if w[3] == "drrange":
+                return self.say(self.rates)
             c = self.channels.get(int(w[4]), [0, 65535, "off"])
             return self.say(str(c[{"freq": 0, "dcycle": 1, "status": 2}[w[3]]]))
         if w[:3] == ["mac", "set", "ch"]:
@@ -121,6 +126,7 @@ class FakeRN2483:
             if "tx" in self.first or not self.joined:
                 return self.say(self.first.get("tx", "not_joined"))
             self.say("ok")
+            self.on_air.append([c[0] for c in self.channels.values() if c[2] == "on"])
             self.transmitted.append((line, dict(self.values)))
             return threading.Timer(0.3, self.end_tx).start()
         self.say("invalid_param")
@@ -136,6 +142,9 @@ class FakeRN2483:
     def end_tx(self):
         result = self.results.pop(0) if self.results else "mac_tx_ok"
         self.up += 1
+        if callable(result):                       # a command of the network for the channels
+            result(self)
+            result = "mac-only"
         if result == "mac-only":
             self.down, result = self.down + 1, "mac_tx_ok"
         elif result.startswith("mac_rx"):
@@ -281,6 +290,104 @@ class NodeTest(unittest.TestCase):
         self.assertIn("mac tx cnf 1 00", self.stick.commands)
         self.faults(link)
 
+    ALL = [868100000, 868300000, 868500000, 867100000, 867300000, 867500000, 867700000, 867900000]
+
+    def on(self):
+        return [c[0] for c in self.stick.channels.values() if c[2] == "on"]
+
+    def test_channel_choice(self):
+        link = self.joined()
+        self.assertEqual(link.greet()[1]["frequencies_hz"], self.ALL)
+        sent, _, state = self.send(link, frequency_hz=867300000)
+        self.assertEqual((sent["frequency_hz"], state["frequencies_hz"]), (867300000, self.ALL))
+        self.assertNotIn("frequencies_hz", sent["state"])
+        self.assertEqual((self.stick.on_air[-1], self.on()), ([867300000], self.ALL))
+        sent, _, _ = self.send(link)
+        self.assertNotIn("frequency_hz", sent)
+        self.assertEqual(self.stick.on_air[-1], self.ALL)
+        reply = self.send(link, frequency_hz=867300000)[0]             # this channel is not free yet
+        self.assertEqual(reply["reason"], "limit")
+        self.assertTrue(15000 < reply["wait_ms"] < 24000, reply["wait_ms"])
+        self.assertEqual(self.send(link, frequency_hz=867100000)[0]["type"], "sent")
+        count = len(self.stick.transmitted)
+        for wrong in 868000000, 0, "867100000", True:
+            self.assertEqual(self.send(link, frequency_hz=wrong)[0]["reason"], "not_possible", wrong)
+        self.stick.rates = "0 2"
+        self.assertEqual(self.send(link, frequency_hz=868100000)[0]["reason"], "not_possible")
+        self.stick.rates = "0 5"
+        self.stick.first["tx"] = "no_free_ch"                          # the join may have been on this one
+        reply = self.send(link, frequency_hz=868100000)[0]
+        self.assertEqual((reply["reason"], reply["wait_ms"] > 5000), ("limit", True))
+        self.assertEqual((len(self.stick.transmitted), self.on()), (count, self.ALL))
+        self.faults(link)
+
+    def test_network_changes_channels_during_a_choice(self):
+        def mask(*wanted):                                             # LinkADRReq sets every switch
+            def change(stick):
+                for i, c in stick.channels.items():
+                    c[2] = "on" if i in wanted else "off"
+                stick.flags |= 0x1000
+            return change
+
+        def add(stick):                                                # NewChannelReq: one new channel
+            stick.channels[8] = [868800000, 302, "on"]
+            stick.flags |= 0x800
+
+        def remove(stick):                                             # and one that takes the chosen one away
+            stick.channels[8] = [0, 302, "off"]
+
+        link = self.joined()
+        link.answer(link.tell("configure", duty_cycle=False), ("settings",))
+        for change, chosen, expected in (
+                (None, 0, self.ALL),
+                (add, 0, self.ALL + [868800000]),
+                (remove, 8, self.ALL),
+                (mask(0, 1, 2, 3), 7, self.ALL[:4]),                   # the chosen one is switched off
+                (mask(0, 1), 1, self.ALL[:2]),
+                (mask(*range(8)), 1, self.ALL),
+                (mask(2), 2, self.ALL[2:3])):                          # only the chosen one is left
+            self.stick.results = [change or "mac_rx 10 0164"]
+            _, got, state = self.send(link, frequency_hz=(self.ALL + [868800000])[chosen])
+            self.assertEqual([m["type"] for m in got], ["received"])
+            self.assertEqual((state["frequencies_hz"], self.on()), (expected, expected))
+        self.stick.results = [mask(*range(8))]                         # also without a choice
+        self.assertEqual(self.send(link)[2]["frequencies_hz"], self.ALL)
+        self.faults(link)
+
+    def test_channels_come_back_after_a_crash(self):
+        link = self.joined()
+        link.tell("send", port=1, payload="00", frequency_hz=867700000)
+        while not self.stick.on_air:
+            time.sleep(0.01)
+        time.sleep(0.1)                                                # the airtime is stored right after the start
+        self.process.kill()
+        self.process.wait(5)
+        self.assertEqual(self.on(), [867700000])
+        time.sleep(0.5)
+        self.start_again()
+        link = self.link()
+        state = link.greet(5)[1]
+        self.assertEqual((state["join"], state["frequencies_hz"], self.on()), ("joined", self.ALL, self.ALL))
+        self.assertEqual(self.send(link, frequency_hz=867700000)[0]["reason"], "limit")
+        self.faults(link)
+
+    def start_again(self):
+        os.unlink(self.path)
+        self.start()
+
+    def test_repeats_exclude_a_choice(self):
+        """The RN2483 cannot leave out the repeats that the network asks for."""
+        link = self.joined()
+        link.answer(link.tell("configure", duty_cycle=False), ("settings",))
+        self.stick.results = [lambda stick: setattr(stick, "flags", 0x2000)]
+        self.send(link)
+        reply = self.send(link, frequency_hz=868100000)[0]
+        self.assertEqual(reply["reason"], "not_possible")
+        self.assertIn("repeats", reply["text"])
+        self.assertEqual(self.send(link, frequency_hz=868100000, confirmed=True)[0]["type"], "sent")
+        self.assertEqual(self.send(link)[0]["type"], "sent")
+        self.faults(link)
+
     def test_lost_command_is_repeated(self):
         link = self.joined()
         self.stick.lost = b"mac set dr"
@@ -423,5 +530,23 @@ class NodeTest(unittest.TestCase):
         self.assertNotIn("FAIL", result.stdout)
 
 
+def one(test):
+    result = unittest.TestResult()
+    test.run(result)
+    return test.id().split(".")[-1], result
+
+
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    bad = 0
+    names = ["__main__." + name for name in sys.argv[1:]]      # such as NodeTest.test_demo
+    loader = unittest.defaultTestLoader
+    suite = loader.loadTestsFromNames(names) if names else loader.loadTestsFromModule(sys.modules["__main__"])
+    tests = [t for group in suite for t in (group if isinstance(group, unittest.TestSuite) else [group])]
+    with ThreadPoolExecutor(5) as pool:          # they mostly wait
+        for name, result in pool.map(one, tests):
+            problems = result.failures + result.errors
+            bad += bool(problems)
+            print("FAIL" if problems else "ok  ", name)
+            for _, text in problems:
+                print(text)
+    sys.exit(bool(bad))

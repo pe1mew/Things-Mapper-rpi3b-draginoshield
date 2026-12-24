@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Node program: connects a LoStik (RN2483) to the Things Mapper node interface 0.2.
+"""Node program: connects a LoStik (RN2483) to the Things Mapper node interface 0.3.
 
 Listens on a Unix socket for the mapper and translates to the text commands of the RN2483.
 Contract: document 11 of https://github.com/pe1mew/Things-Mapper
@@ -23,15 +23,15 @@ import time
 
 import serial
 
-VERSION = "0.2"
-PROGRAM = "things-mapper-lostik 0.1"
+VERSION = "0.3"
+PROGRAM = "things-mapper-lostik 0.2"
 REGION = "EU868"
 DATA_RATES = ["SF12BW125", "SF11BW125", "SF10BW125", "SF9BW125", "SF8BW125", "SF7BW125"]
 MAX_PAYLOAD = [51, 51, 51, 115, 222, 222]          # bytes, by data rate
 POWERS = {14: 1, 11: 2, 8: 3, 5: 4, 2: 5}          # dBm: index for "mac set pwridx"
 SUB_BANDS = [(863000000, 865000000, 0.1), (865000000, 868000000, 1), (868000000, 868600000, 1),
              (868700000, 869200000, 0.1), (869400000, 869650000, 10), (869700000, 870000000, 1)]
-CAN = ["send", "data_rate", "power", "confirmed", "commission", "join", "snr"]
+CAN = ["send", "data_rate", "power", "frequency", "confirmed", "commission", "join", "snr"]
 SETTABLE = ["adr", "data_rate", "power_dbm", "duty_cycle"]
 DEFAULTS = {"adr": False, "data_rate": "SF7BW125", "power_dbm": 14}
 
@@ -40,7 +40,7 @@ MAPPER_GONE = 90           # s without a line
 DAY = 86400
 JOIN_FRAME = 23            # bytes on air
 JOIN_BACKOFF = [(3600, 100), (11 * 3600, 1000), (math.inf, 10000)]  # LoRaWAN: 1 %, 0.1 %, 0.01 %
-STATUS_JOINED, STATUS_SILENT, STATUS_CHANNELS = 0x10, 0x80, 0x800
+STATUS_JOINED, STATUS_POWER, STATUS_REPEATS = 0x10, 0x1000, 0x2000
 HEX = re.compile(r"[0-9A-F]*")
 
 log = logging.getLogger("lostik")
@@ -163,7 +163,9 @@ class Node:
         self.fcnt = self.fcnt_down = None
         self.duty_cycle = True
         self.duty_applied = None
-        self.channels = 3
+        self.channels = {}             # id: Hz, those the network has switched on
+        self.defined = {}              # id: Hz, all
+        self.link_adr = False          # a LinkADRReq has come since the last look
         self.rx_delay = 1
         self.busy = None               # the uplink or join under way
         self.started = now()
@@ -186,8 +188,11 @@ class Node:
         self.settings = {k: saved.get(k, v) for k, v in DEFAULTS.items()}
         self.commissioned = saved.get("commissioned")  # {"dev_eui", "join_eui"}: which keys the stick holds
         self.session = saved.get("session")            # its device address
+        self.choice = saved.get("choice")              # see choose()
+        self.repeats = saved.get("repeats", False)     # the network has set a number of repeats
         same_boot = saved.get("boot") == self.boot()   # the clock below is only valid within one boot
-        self.frames = [tuple(f) for f in saved.get("frames", [])] if same_boot else []  # (end, airtime)
+        # (end, airtime, Hz or None when the stick picked the channel)
+        self.frames = [(*f, None)[:3] for f in saved.get("frames", [])] if same_boot else []
 
     @staticmethod
     def boot():
@@ -196,7 +201,7 @@ class Node:
 
     def save(self):
         data = dict(self.settings, commissioned=self.commissioned, session=self.session,
-                    boot=self.boot(), frames=self.frames)
+                    choice=self.choice, repeats=self.repeats, boot=self.boot(), frames=self.frames)
         temporary = self.state_file + ".new"
         with open(temporary, "w", encoding="utf-8") as f:
             json.dump(data, f)
@@ -236,6 +241,8 @@ class Node:
         if self.has_keys and status & STATUS_JOINED \
                 and self.stick.command("mac get devaddr").upper() == self.session:
             self.joined, self.dev_addr = True, self.session    # still running since before
+        if self.choice:
+            self.release(True)                 # stopped during an uplink on a named channel
         self.read_channels()
         self.apply_duty()
         self.read_counters()
@@ -267,9 +274,13 @@ class Node:
     def status(self):
         answer = self.stick.command("mac get status")
         try:
-            return int(answer, 16)
+            status = int(answer, 16)
         except ValueError:
             raise RadioError(f"{answer!r} to: mac get status") from None
+        # Reading clears these two
+        self.link_adr |= bool(status & (STATUS_POWER | STATUS_REPEATS))
+        self.repeats |= bool(status & STATUS_REPEATS)
+        return status
 
     def read_counters(self):
         """The stick tells the counters of the next frames."""
@@ -283,12 +294,10 @@ class Node:
 
     def read_channels(self, enable=False):
         """Work out a duty cycle that is the same for every channel and keeps each sub-band's limit."""
-        used = {}
-        self.channel_ids = []
-        for i in range(16):
-            frequency = self.stick.number(f"mac get ch freq {i}")
-            if not frequency:
-                continue
+        used, before = {}, self.channels
+        self.channels = {}
+        self.defined = self.read_frequencies()
+        for i, frequency in self.defined.items():
             if enable and i > 2:               # from the network at the join
                 self.stick.set(f"mac set ch drrange {i} 0 5")
                 self.stick.set(f"mac set ch dcycle {i} 65535")
@@ -299,16 +308,48 @@ class Node:
             if band is None:
                 self.stick.set(f"mac set ch status {i} off")
                 continue
-            self.channel_ids.append(i)
+            self.channels[i] = frequency
             used[band] = used.get(band, 0) + 1
-        self.channels = len(self.channel_ids)
         # A frame blocks its channel for its airtime times this
         self.pause_factor = max((math.ceil(n * 100 / band[2]) - 1 for band, n in used.items()), default=302)
-        self.duty_applied = None
+        if enable or self.channels != before:
+            self.duty_applied = None
+
+    def read_frequencies(self):
+        found = {i: self.stick.number(f"mac get ch freq {i}") for i in range(16)}
+        return {i: frequency for i, frequency in found.items() if frequency}
+
+    def choose(self, channel):
+        """Only this channel for one uplink. The RN2483 has one switch per channel, which the network
+        uses too; release() needs to know how they were, also after a restart of this program."""
+        self.choice = {"channel": channel, "on": list(self.channels), "defined": list(self.defined.items())}
+        self.save()
+        self.link_adr = False
+        for i in self.channels:
+            if i != channel:
+                self.stick.set(f"mac set ch status {i} off")
+
+    def release(self, answered):
+        """Switch the other channels on again, except where the answer was a command for the channels."""
+        channel, defined = self.choice["channel"], dict(self.choice["defined"])
+        masked = False
+        present = defined
+        if answered:
+            present = self.read_frequencies()
+            on = {i for i in present if self.stick.command(f"mac get ch status {i}") == "on"}
+            same = {i for i in present if defined.get(i) == present[i]}   # the others: NewChannelReq
+            # LinkADRReq sets all switches: another channel is on, the chosen one is off, or the stick says so
+            masked = bool(on & same - {channel}) or channel in same - on or self.link_adr
+        if not masked:
+            for i in self.choice["on"]:
+                if i != channel and present.get(i) == defined[i]:
+                    self.stick.set(f"mac set ch status {i} on")
+        self.choice = None
+        self.save()
 
     def apply_duty(self):
         if self.duty_applied != self.duty_cycle:
-            for i in self.channel_ids:
+            for i in self.channels:
                 self.stick.set(f"mac set ch dcycle {i} {self.pause_factor if self.duty_cycle else 0}")
             self.duty_applied = self.duty_cycle
 
@@ -317,12 +358,20 @@ class Node:
         if not self.duty_cycle:
             return 0
         t = now()
-        blocked = sorted(e for end, air in self.frames if (e := end + air * self.pause_factor) > t)
-        return blocked[len(blocked) - self.channels] - t if len(blocked) >= self.channels else 0
+        blocked = sorted(e for end, air, _ in self.frames if (e := end + air * self.pause_factor) > t)
+        n = max(len(self.channels), 1)
+        return blocked[len(blocked) - n] - t if len(blocked) >= n else 0
+
+    def wait_on(self, *frequencies):
+        """The same for the frames on these frequencies only; None means those of which it is not known."""
+        if not self.duty_cycle:
+            return 0
+        t = now()
+        return max([end + air * self.pause_factor - t for end, air, f in self.frames if f in frequencies] + [0])
 
     # --- uplinks and joins ---
 
-    def start_send(self, message, payload, port, dr, power, confirmed):
+    def start_send(self, message, payload, port, dr, power, confirmed, frequency):
         adr = self.settings["adr"] and dr is None and power is None
         self.apply_duty()
         self.stick.set("mac set adr " + ("on" if adr else "off"))
@@ -337,13 +386,30 @@ class Node:
             self.stick.set(f"mac set pwridx {POWERS[power]}")
         if len(payload) // 2 > MAX_PAYLOAD[dr]:
             raise Refuse("not_possible", f"payload longer than {MAX_PAYLOAD[dr]} bytes")
+        if frequency:
+            channel = next(i for i, f in self.channels.items() if f == frequency)
+            answer = self.stick.command(f"mac get ch drrange {channel}")
+            if not re.fullmatch(r"\d+ \d+", answer):
+                raise RadioError(f"{answer!r} to: mac get ch drrange")
+            low, high = map(int, answer.split())
+            if not low <= dr <= high:
+                raise Refuse("not_possible", "the channel does not allow this data rate")
         self.supply = self.stick.number("sys get vdd")
         fcnt = self.stick.number("mac get upctr")
         down = self.stick.number("mac get dnctr")
         kind = "cnf" if confirmed else "uncnf"
-        self.begin("data", message["id"], f"mac tx {kind} {port} {payload}", dr, power, adr,
-                   13 + len(payload) // 2, fcnt=fcnt, down=down, port=port, payload=payload,
-                   confirmed=confirmed)
+        if frequency:
+            self.choose(channel)
+        try:
+            self.begin("data", message["id"], f"mac tx {kind} {port} {payload}", dr, power, adr,
+                       13 + len(payload) // 2, fcnt=fcnt, down=down, port=port, payload=payload,
+                       confirmed=confirmed, frequency=frequency)
+        except Refuse as r:
+            if frequency:
+                self.release(False)
+                if r.reason == "limit":
+                    r.wait = self.wait_on(frequency, None)
+            raise
 
     def start_join(self, request=None):
         """Without a request: the node joins by itself, slower and slower."""
@@ -384,7 +450,7 @@ class Node:
                 self.save()
             raise Refuse(reason, text)
         air = airtime(dr, length)
-        self.frames = [f for f in self.frames if f[0] > t - DAY] + [(t + air, air)]
+        self.frames = [f for f in self.frames if f[0] > t - DAY] + [(t + air, air, more.get("frequency"))]
         self.save()
         self.busy = dict(more, kind=kind, id=request, client=self.client, dr=dr, power=power, adr=adr,
                          air=air, end=t + air, deadline=t + air + 30, dev_addr=self.dev_addr)
@@ -400,6 +466,7 @@ class Node:
                 self.joined = True
                 self.dev_addr = self.session = self.stick.command("mac get devaddr").upper()
                 self.next_join = self.join_since = None
+                self.repeats = False
                 self.read_channels(enable=True)
                 self.apply_duty()
                 self.read_counters()
@@ -429,8 +496,11 @@ class Node:
                 if words[0] == "mac_rx" and len(words) > 2 and words[1].isdigit() and int(words[1]):
                     message.update(port=int(words[1]), payload=words[2].upper())
                 self.report(t, message)
-                if self.status() & STATUS_CHANNELS:    # the network changed the channels
-                    self.read_channels()
+                self.status()
+            if self.choice:
+                self.release(answered)
+            if answered:                               # the network may have changed the channels
+                self.read_channels()
             log.info("uplink %s: %s", operation["fcnt"], words[0])
         self.busy = None
         self.apply_duty()
@@ -476,7 +546,7 @@ class Node:
         self.report(o["end"], dict(
             type="sent", id=o["id"] if o["client"] is self.client else None, kind=o["kind"],
             dev_addr=o["dev_addr"], fcnt=o.get("fcnt"), data_rate=DATA_RATES[o["dr"]],
-            airtime_ms=ms(o["air"]), power_dbm=o["power"], confirmed=o.get("confirmed"),
+            airtime_ms=ms(o["air"]), frequency_hz=o.get("frequency"), power_dbm=o["power"], confirmed=o.get("confirmed"),
             port=o.get("port"), payload=o.get("payload"), state=o["state"]))
 
     def answer_refused(self, operation, reason, text=None):
@@ -497,7 +567,7 @@ class Node:
             data_rate=DATA_RATES[o["dr"]] if o else None if self.settings["adr"] else self.settings["data_rate"],
             power_dbm=o["power"] if o else None if self.settings["adr"] else self.settings["power_dbm"],
             duty_cycle=self.duty_cycle,
-            airtime_ms=ms(sum(air for end, air in self.frames if end > t - over)),
+            airtime_ms=ms(sum(air for end, air, _ in self.frames if end > t - over)),
             downlinks=len(self.downlinks), over_s=int(over), supply_mv=self.supply)
         if self.joined:
             state["dev_addr"] = self.dev_addr
@@ -514,7 +584,9 @@ class Node:
     def write_state(self):
         if self.greeted:
             wait = None if self.busy else ms(self.wait())
-            self.write(dict(self.radio_state(), type="state", busy=bool(self.busy), wait_ms=wait))
+            channels = list(dict.fromkeys(self.channels.values())) if self.joined else None
+            self.write(dict(self.radio_state(), type="state", busy=bool(self.busy), wait_ms=wait,
+                            frequencies_hz=channels))
 
     def write_settings(self, request=None):
         self.write(dict(self.settings, type="settings", id=request, keys=self.has_keys, region=REGION,
@@ -608,6 +680,7 @@ class Node:
             raise Refuse("not_possible", "port is not 1 to 223")
         rate, power = self.options(message)
         confirmed = self.field(message, "confirmed", bool, False)
+        frequency = self.field(message, "frequency_hz", int)
         if self.field(message, "link_check", bool, False):
             raise Refuse("not_possible", "no link check per uplink")
         dr = None if rate is None else DATA_RATES.index(rate)
@@ -616,10 +689,15 @@ class Node:
         self.ready()
         if not self.joined:
             raise Refuse("not_joined")
-        wait = self.wait()
+        if frequency is not None:
+            if frequency not in self.channels.values():
+                raise Refuse("not_possible", "the network does not allow this channel now")
+            if self.repeats and not confirmed:         # the RN2483 has no command to prevent them
+                raise Refuse("not_possible", "the network has asked for repeats; possible after a new join")
+        wait = self.wait() if frequency is None else self.wait_on(frequency)
         if wait > 0:
             raise Refuse("limit", "duty cycle", wait)
-        self.start_send(message, payload, port, dr, power, confirmed)
+        self.start_send(message, payload, port, dr, power, confirmed, frequency)
 
     def on_join(self, message):
         self.ready()

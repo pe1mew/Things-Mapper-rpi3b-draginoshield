@@ -1,5 +1,5 @@
 /* A simulated radio for tests. FAKE_RESULTS lists what comes back, separated by commas:
- * none, data, mac, ack, denied, tx-error; when the list is used up, joins are accepted and uplinks
+ * none, data, mac, ack, denied, tx-error, mask (the network switches the last channel off); when the list is used up, joins are accepted and uplinks
  * get no answer. The windows close 0.3 s after an uplink. */
 #include <chrono>
 #include <cstdio>
@@ -34,6 +34,7 @@ public:
         if (next("accepted") != "denied") {
             joined = true;
             up = down = 0;
+            channels = ALL;
             r.downlink = Downlink{.end = now(), .rssi = -88, .snr = 9};
         }
         store(std::to_string(nonce), joined ? "0" : "");
@@ -42,6 +43,11 @@ public:
 
     Result send(const Uplink& u) override {
         int dr = u.dr.value_or(3), power = u.power.value_or(10);
+        if (u.frequency == 868300000 && dr == 0) {   // for the test: no SF12 on this one
+            Result r;
+            r.reason = "not_possible";
+            return r;
+        }
         std::string result = next("none");
         if (result == "tx-error") {
             Result r;
@@ -52,6 +58,8 @@ public:
         fprintf(stderr, "ON AIR uplink fcnt %u\n", up);
         Result r = transmit(dr, power, 13 + u.payload.size() + u.linkCheck);
         r.fcnt = up++;
+        if (u.frequency) r.frequency = u.frequency;
+        if (result == "mask") channels.pop_back();
         if (result != "none") {
             Downlink d{.end = now(), .window = 1, .rssi = -97, .snr = 7.5, .dr = dr, .frequency = 868300000, .fcnt = down++};
             if (result == "data") {
@@ -71,6 +79,7 @@ public:
         s.devAddr = 0x260B1A2C;
         if (up) s.fcnt = up - 1;
         if (down) s.fcntDown = down - 1;
+        if (joined) s.frequencies = channels;
         return s;
     }
     std::string name() override { return "simulated"; }
@@ -81,6 +90,9 @@ private:
     int nonce = 0;
     bool joined = false;
     uint32_t up = 0, down = 0;
+    static inline const std::vector<uint32_t> ALL = {868100000, 868300000, 868500000, 867100000,
+                                                     867300000, 867500000, 867700000, 867900000};
+    std::vector<uint32_t> channels = ALL;
 
     std::string next(const std::string& otherwise) {
         if (results.empty()) return otherwise;

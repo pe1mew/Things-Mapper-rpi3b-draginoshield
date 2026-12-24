@@ -1,5 +1,6 @@
 /* RadioLib on the SX1276 of the Dragino LoRa/GPS HAT. */
 #undef ARDUINO
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -71,7 +72,51 @@ public:
     uint32_t networkDutyCycle() const { return dutyCycle; }    // ms per hour
     double rxDelay() const { return rxDelays[RADIOLIB_LORAWAN_RX1] / 1000.0; }
 
+    std::vector<uint32_t> frequencies() const {
+        std::vector<uint32_t> list;
+        for (int i = 0; i < RADIOLIB_LORAWAN_MAX_NUM_DYNAMIC_CHANNELS; i++) {
+            uint32_t hz = dynamicChannels[RADIOLIB_LORAWAN_UPLINK][i].freq * 100;
+            if (allowed(i) && hz && std::find(list.begin(), list.end(), hz) == list.end()) list.push_back(hz);
+        }
+        return list;
+    }
+    /* The next uplink goes on this channel, once. Only the list of channels whose turn it is changes,
+     * not what the network has set. False: not allowed at the present data rate. */
+    bool choose(uint32_t hz) {
+        for (int i = 0; i < RADIOLIB_LORAWAN_MAX_NUM_DYNAMIC_CHANNELS; i++) {
+            const LoRaWANChannel_t& c = dynamicChannels[RADIOLIB_LORAWAN_UPLINK][i];
+            if (!allowed(i) || c.freq * 100 != hz || dr() < c.drMin || dr() > c.drMax) continue;
+            memset(channelFlags, 0, sizeof channelFlags);
+            channelFlags[i / 16] = 1 << (i % 16);
+            once = true;
+            return true;
+        }
+        return false;
+    }
+    /* After that uplink: the number of repeats is again what the network wants. */
+    void release() {
+        if (repeats && adrFCnt != RADIOLIB_LORAWAN_FCNT_NONE) nbTrans = repeats;   // else ADR has just reset it
+        repeats = 0;
+        once = false;
+    }
+
+protected:
+    /* RadioLib repeats an uplink while nothing is received. A downlink ends that by itself, so the
+     * number is only changed when no command of the network can have come. */
+    int16_t receiveDownlink() override {
+        int16_t window = LoRaWANNode::receiveDownlink();
+        if (once && window == 0 && nbTrans > 1) {
+            repeats = nbTrans;
+            nbTrans = 1;
+        }
+        return window;
+    }
+
 private:
+    bool once = false;
+    uint8_t repeats = 0;
+
+    bool allowed(int channel) const { return channelMasks[channel / 16] & (1 << (channel % 16)); }
     static void restore(const std::string& text, uint8_t* data, size_t size) {
         std::vector<uint8_t> b = bytes(text);
         memset(data, 0, size);                  // RadioLib refuses a buffer of zeroes
@@ -172,6 +217,11 @@ public:
         if (!u.power && node->power() > 14) node->setTxPower(14);
         state = node->testPayloadLength(u.payload.size() + (u.linkCheck ? 1 : 0));
         if (state != RADIOLIB_ERR_NONE) return refuse(r, state);
+        if (u.frequency && !node->choose(*u.frequency)) {
+            r.reason = "not_possible";
+            r.text = "the channel does not allow this data rate";
+            return r;
+        }
         if (u.linkCheck) node->sendMacCommandReq(RADIOLIB_LORAWAN_MAC_LINK_CHECK);
         size_t length = 13 + u.payload.size() + node->getMacUplinkLen();
         r.dr = node->dr();
@@ -184,6 +234,7 @@ public:
         size_t size = 0;
         RadioLibTime_t before = node->uplinkEnd();
         state = node->sendReceive(u.payload.data(), u.payload.size(), u.port, data, &size, u.confirmed, &up, &down);
+        node->release();
         if (state <= 0 && !transmitted(state, before)) {
             save();
             return refuse(r, state);
@@ -237,6 +288,7 @@ public:
             if (node->used()) s.fcnt = node->getFCntUp();
             s.fcntDown = lastDown;
             s.rxDelay = node->rxDelay();
+            s.frequencies = node->frequencies();
             // RadioLib starts with 0.78 %, the power of two below 1 %: only less is a wish of the network
             uint32_t limit = node->networkDutyCycle();
             if (limit > 0 && limit < 28000) s.dutyLimit = limit / 3600000.0;

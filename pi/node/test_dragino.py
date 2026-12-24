@@ -141,6 +141,22 @@ class DraginoTest(unittest.TestCase):
         self.assertIsNotNone(link.until(lambda m: m["type"] == "settings", 12)[-1])   # the radio was started anew
         self.assertEqual(self.send(link)[0]["type"], "sent")
 
+    def test_channel_choice(self):
+        link = self.joined("none", "mask")
+        self.free(link)
+        channels = link.greet()[1]["frequencies_hz"]
+        self.assertEqual((len(channels), channels[0], channels[-1]), (8, 868100000, 867900000))
+        sent, _, state = self.send(link, frequency_hz=867100000)
+        self.assertEqual((sent["frequency_hz"], state["frequencies_hz"]), (867100000, channels))
+        self.assertNotIn("frequencies_hz", sent["state"])
+        for wrong in 868000000, 0, -1, "867100000", True, 867100000.5, 2 ** 32 + 867100000:
+            self.assertEqual(self.send(link, frequency_hz=wrong)[0]["reason"], "not_possible", wrong)
+        self.assertEqual(self.send(link, frequency_hz=868300000, data_rate="SF12BW125")[0]["reason"], "not_possible")
+        _, _, state = self.send(link)                                   # the network switches the last one off
+        self.assertEqual(state["frequencies_hz"], channels[:-1])
+        self.assertEqual(self.send(link, frequency_hz=channels[-1])[0]["reason"], "not_possible")
+        self.assertEqual(self.send(link, frequency_hz=channels[-2])[0]["fcnt"], 2)   # refusals use no counter
+
     def test_busy_and_limit(self):
         link = self.joined()
         reply = self.send(link)[0]                                      # the join takes its share
@@ -238,7 +254,7 @@ class DraginoTest(unittest.TestCase):
 
     def test_check(self):
         """The check of the test mapper, on a node that has joined."""
-        self.joined("none", "none", "ack", "mac").close()
+        self.joined("none", "none", "none", "ack", "mac").close()
         time.sleep(0.3)
         run = subprocess.run([sys.executable, os.path.join(HERE, "node_mapper.py"), "--socket", self.path, "check",
                               "--transmit"], capture_output=True, text=True, timeout=100)

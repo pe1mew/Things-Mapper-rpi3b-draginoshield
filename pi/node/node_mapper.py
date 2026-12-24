@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Plays the mapper against a node on the Things Mapper node interface 0.2.
+"""Plays the mapper against a node on the Things Mapper node interface 0.3.
 
-  node_mapper.py demo [-n COUNT] [-i SECONDS] [-r SF7BW125] [-p DBM] [-c]
+  node_mapper.py demo [-n COUNT] [-i SECONDS] [-r SF7BW125] [-p DBM] [-c] [--channels]
                                      send uplinks and show what the node reports
   node_mapper.py check [--transmit]  verify the node against the contract
   node_mapper.py commission          give the node its keys, wait for the join
@@ -21,7 +21,7 @@ import time
 
 import contract
 
-VERSION = "0.2"
+VERSION = "0.3"
 SECRET = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])")
 now = time.monotonic
 
@@ -188,13 +188,19 @@ def demo(link, options):
                 sys.exit(f"This node cannot do {ability}.")
             members[name] = value
 
-    print("\nUplink  Time      Rate       dBm  Airtime  Outcome")
+    channels = state.get("frequencies_hz", []) if options.channels else []
+    if options.channels and not channels:
+        sys.exit("This node cannot do frequency.")
+    count = len(channels) or options.count
+    print("\nUplink  Time      Rate       MHz    dBm  Airtime  Outcome")
     results = collections.Counter()
-    for i in range(options.count):
+    for i in range(count):
         started = now()
+        if channels:
+            members["frequency_hz"] = channels[i]
         outcome = uplink(link, members)
         results[outcome] += 1
-        if i + 1 < options.count:
+        if i + 1 < count:
             link.until(lambda m: False, max(options.interval - (now() - started), 0))
     print("\n" + ", ".join(f"{n} {what}" for what, n in results.items()))
     if results["no answer"]:
@@ -218,7 +224,8 @@ def uplink(link, members):
         print(f"        refused: {reply['reason']} {reply.get('text', '')}")
         return "refused"
     sent = time.strftime("%H:%M:%S", time.localtime(time.time() - (now() - reply["_arrived"]) - reply["age_ms"] / 1000))
-    print(f"{reply['fcnt']:6}  {sent}  {reply['data_rate']:9}  {reply.get('power_dbm', '?'):>3}  "
+    print(f"{reply['fcnt']:6}  {sent}  {reply['data_rate']:9}  "
+          f"{reply['frequency_hz'] / 1e6 if 'frequency_hz' in reply else '?':<5}  {reply.get('power_dbm', '?'):>3}  "
           f"{reply['airtime_ms']:4} ms  ", end="", flush=True)
     outcome = "no answer"
     for m in link.until(lambda m: m["type"] == "state" and not m["busy"], 30):
@@ -307,20 +314,21 @@ def check(path, transmit):
     rates = hello.get("data_rates", [])
 
     # Lines, section 3
-    link.raw(b'{"type":"hello","version":"0.2"}\r\n')
+    ours = VERSION.encode()
+    link.raw(b'{"type":"hello","version":"%s"}\r\n' % ours)
     c.result("3    a carriage return before the line feed is ignored", link.triple())
-    for byte in b'{"version":"0.2","type":"hello"}\n':
+    for byte in b'{"version":"%s","type":"hello"}\n' % ours:
         link.raw(bytes([byte]))
         time.sleep(0.002)
     c.result("3    a line in single bytes, members in another order", link.triple())
-    link.raw(b'{"type":"hello","version":"0.2"}\n' * 2)
+    link.raw(b'{"type":"hello","version":"%s"}\n' % ours * 2)
     c.result("3    two lines at once are both answered", link.triple() and link.triple())
-    link.raw(b'{"type":"x_unknown","id":1}\n{"type":"hello","version":"0.2","x_more":[1,{"a":null}]}\n')
+    link.raw(b'{"type":"x_unknown","id":1}\n{"type":"hello","version":"%s","x_more":[1,{"a":null}]}\n' % ours)
     seen = link.until(lambda m: m["type"] == "settings", 2)
     c.result("3    unknown types and members are ignored", seen[-1] and seen[0]["type"] == "hello")
     link.raw(b'{"type":"hello","version":"9.7"}\n')
     c.result("5.1  another version of the mapper is answered too", link.triple())
-    link.raw(b'{"type":"hello","version":"0.2","x":"' + b"a" * 5000 + b'"}\n')
+    link.raw(b'{"type":"hello","version":"%s","x":"' % ours + b"a" * 5000 + b'"}\n')
     link.tell("hello")
     seen = link.until(lambda m: False, 0.5)
     c.result("3    a line that is too long is dropped as a whole",
@@ -353,6 +361,13 @@ def check(path, transmit):
             c.refused(link, "4    link check is not offered and refused", "not_possible", "send", **plain, link_check=True)
         if "own_position" not in can:
             c.refused(link, "4    own position is not offered and refused", "not_possible", "send", own_position=True)
+        if "frequency" not in can:
+            c.refused(link, "4    the channel choice is not offered and refused", "not_possible", "send", **plain,
+                      frequency_hz=868100000)
+        elif state["join"] == "joined":
+            c.result("5.2  state lists the channels", state.get("frequencies_hz"), str(state))
+            for name, value in {"outside the list": 868000000, "as text": "868100000", "beyond 32 bits": 2 ** 33}.items():
+                c.refused(link, f"5.13 not possible: a channel {name}", "not_possible", "send", **plain, frequency_hz=value)
         if state["join"] == "not_joined":
             c.refused(link, "5.4  send without a session", "not_joined", "send", **plain)
     if "join" in can and not settings["keys"]:
@@ -475,6 +490,17 @@ def check_uplinks(c, link, hello, rates):
                  (sent.get("power_dbm"), sent["port"], sent["payload"]) == (low, 2, "0102030405060708090A0B"), str(sent))
         c.result("5.5  the frame counter goes up by one", sent and sent.get("fcnt") == first + 1)
 
+    if "frequency" in hello["can"]:
+        channels = state.get("frequencies_hz") or [None]
+        _, sent, got, after = send(port=1, payload="00", frequency_hz=channels[-1], **options)
+        c.result("5.13 an uplink on a chosen channel, sent once", sent and sent["type"] == "sent" and
+                 sent.get("frequency_hz") == channels[-1] and sent.get("transmissions", 1) == 1, str(sent))
+        c.result("5.2  the channels are only in state itself", sent and "frequencies_hz" not in sent.get("state", {}))
+        if got:
+            c.skip("5.13 the channels are as before", "the network answered and may have changed them")
+        else:
+            c.result("5.13 the channels are as before", after and after.get("frequencies_hz") == channels, str(after))
+
     options["confirmed"] = "confirmed" in hello["can"]
     if options["confirmed"]:
         link.until(lambda m: False, link.greet()[1].get("wait_ms", 0) / 1000 + 0.2)
@@ -524,8 +550,9 @@ def main():
     p.add_argument("-p", "--power", type=float, help="dBm")
     p.add_argument("-c", "--confirmed", action="store_true",
                    help="ask for an acknowledgement; The Things Network allows 10 downlinks a day")
+    p.add_argument("--channels", action="store_true", help="one uplink on each channel, instead of -n")
     p = commands.add_parser("check", help="verify the node against the contract")
-    p.add_argument("--transmit", action="store_true", help="also send three or four uplinks")
+    p.add_argument("--transmit", action="store_true", help="also send four or five uplinks")
     p = commands.add_parser("commission", help="give the node its keys")
     p.add_argument("--nwk-key", action="store_true", help="ask for a NwkKey too, for a device registered as LoRaWAN 1.1")
     commands.add_parser("watch", help="only show what the node reports")
