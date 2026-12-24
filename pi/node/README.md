@@ -59,6 +59,10 @@ not join, until it has been set up this way.
 3. `python3 node_mapper.py --dragino commission` asks for the DevEUI, JoinEUI and AppKey and
    waits for the join. For 1.1 add `--nwk-key`.
 
+The DevEUI is only asked while the node has none. To change to another device, stop the service,
+move the state file (below) aside and start the service again. Do not register a new AppKey for the
+same device: the join counter then starts at 0 again, and the network refuses it.
+
 The keys are stored in `/var/lib/private/things-mapper-node-dragino/state.json`, because
 RadioLib needs them at every join. Only the service and root can read that file; the keys are
 never logged or sent back. The file also holds the counters: **do not delete it or restore an
@@ -185,6 +189,8 @@ and corrected on its development branch unless stated otherwise:
 | Simulated radio, 12 tests | Pass |
 | `check` with interface 0.3 | 46 passed, 0 failed |
 | `check --transmit` with interface 0.2, RadioLib 8.0.0 | 52 passed, 0 failed |
+| Commissioning by hand, a new device with an AppKey | Joined at the first request, 5 s after the keys were entered; no key in the log |
+| Two uplinks on that device, the program restarted in between | Counters 0 and 1; the second answered, by 6 gateways |
 | One uplink on each of the eight channels | Sent and reported on that channel; not compared with the network server |
 | RadioLib with a dummy radio, three repeats asked for | A normal uplink goes out three times, one on a named channel once |
 | Join (EU868, OTAA) | Accepted at the first request |
@@ -201,4 +207,4 @@ and corrected on its development branch unless stated otherwise:
 | Processor load | Nearly nothing when idle; about 4 s in 108 s with eight uplinks |
 
 Not tested on air, for both: a command of the network that changes the channels during an uplink on
-a named channel. For the HAT also commissioning by hand: the keys and join counter were taken over from the test node.
+a named channel. For the HAT also commissioning by hand for LoRaWAN 1.1, with a NwkKey.
