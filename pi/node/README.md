@@ -170,7 +170,7 @@ and corrected on its development branch unless stated otherwise:
 | Simulated RN2483, 21 tests | Pass |
 | `check` with interface 0.3 | 47 passed, 0 failed |
 | `check --transmit` with interface 0.2, firmware 1.0.5 | 52 passed, 0 failed |
-| One uplink on each of the eight channels | Sent, and all channels on again; not compared with the network server |
+| One uplink on each of the eight channels, in mixed order, compared with the network server | The same frequency, counter and payload for all eight; each heard by several gateways. Afterwards all channels are on again |
 | Join (EU868, OTAA) | Accepted at the first request |
 | Three uplinks at SF7, one of them confirmed | Sent; the acknowledgement came with RSSI and SNR |
 | Restart of the program | The session goes on, without a new join |
