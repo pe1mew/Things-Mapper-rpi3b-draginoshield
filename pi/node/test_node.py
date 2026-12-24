@@ -18,6 +18,7 @@ import time
 import tty
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 import contract
 import node_mapper
@@ -59,6 +60,7 @@ class FakeRN2483:
                        "deveui": "0004A30B00112233", "appeui": "0" * 16, "band": "868", "rxdelay1": "1000"}
         self.channels = {i: [868100000 + 200000 * i, 302, "on"] for i in range(3)}
         self.flags, self.on_air, self.rates = 0, [], "0 5"
+        self.leds, self.early, self.answering = [], [], False      # early: while a result was still to come
 
     def say(self, text):
         os.write(self.master, text.encode() + b"\r\n")
@@ -116,6 +118,11 @@ class FakeRN2483:
         if w[:2] == ["mac", "set"]:
             self.values[w[2]] = w[3]
             return self.say("ok")
+        if line.startswith("sys set pindig "):
+            self.leds.append(("red " if w[3] == "GPIO11" else "blue ") + w[4])
+            if self.answering:
+                self.early.append(line)
+            return self.say("ok")
         if line == "mac save":
             return self.say("ok")
         if line == "mac join otaa":
@@ -123,6 +130,8 @@ class FakeRN2483:
                 return self.say(self.first.get("join", "keys_not_init"))
             self.say("ok")
             self.transmitted.append((line, dict(self.values)))
+            self.leds.append(w[1])
+            self.answering = True
             return threading.Timer(0.3, self.end_join).start()
         if w[:2] == ["mac", "tx"]:
             if "tx" in self.first or not self.joined:
@@ -130,10 +139,13 @@ class FakeRN2483:
             self.say("ok")
             self.on_air.append([c[0] for c in self.channels.values() if c[2] == "on"])
             self.transmitted.append((line, dict(self.values)))
+            self.leds.append(w[1])
+            self.answering = True
             return threading.Timer(0.3, self.end_tx).start()
         self.say("invalid_param")
 
     def end_join(self):
+        self.answering = False
         result = self.results.pop(0) if self.results else "accepted"
         if result == "accepted":
             self.joined, self.addr, self.up, self.down = True, "260B1A2C", 0, 0
@@ -142,6 +154,7 @@ class FakeRN2483:
         self.say(result)
 
     def end_tx(self):
+        self.answering = False
         result = self.results.pop(0) if self.results else "mac_tx_ok"
         self.up += 1
         if callable(result):                       # a command of the network for the channels
@@ -186,6 +199,54 @@ class Airtime(unittest.TestCase):
         """Figures of the contract, sections 5.3 and 10."""
         for dr, length, expected in (5, 14, 46), (0, 14, 1155), (5, 24, 62), (0, 24, 1483), (3, 23, 206):
             self.assertAlmostEqual(lostik.airtime(dr, length) * 1000, expected, delta=0.6)
+
+
+class FindStick(unittest.TestCase):
+    """The search for the LoStik among devices with the same USB chip."""
+
+    def setUp(self):
+        self.stick = FakeRN2483()
+        self.other, slave = pty.openpty()              # says nothing
+        tty.setraw(slave)
+        self.addCleanup(os.close, self.other)
+        self.addCleanup(os.close, slave)
+        self.silent = os.ttyname(slave)
+        self.ports = []
+        self.node = lostik.Node(None, "/nonexistent", "/nonexistent")
+        self.node.usb_ports = lambda: [mock.Mock(device=d, vid=v, pid=0x7523) for d, v in self.ports]
+
+    def tearDown(self):
+        if self.node.stick:
+            self.node.stick.close()
+        self.stick.stop = True
+
+    def heard(self):
+        return os.read(self.other, 1000) if select.select([self.other], [], [], 0)[0] else b""
+
+    def test_found_among_others(self):
+        self.ports = [(self.silent, 0x1A86), (self.stick.name, 0x1A86)]
+        self.node.open_stick()
+        self.assertEqual((self.node.port, self.node.radio), (self.stick.name, "RN2483 1.0.5"))
+        self.node.lose_stick("test")
+        moved = FakeRN2483()                           # now on another port
+        self.stick.stop, self.stick = True, moved
+        self.ports = [(moved.name, 0x1A86)]
+        self.node.open_stick()
+        self.assertEqual(self.node.port, moved.name)
+
+    def test_strangers_are_left_alone(self):
+        self.ports = [(self.silent, 0x0403)]           # another chip is never opened
+        self.assertRaisesRegex(lostik.RadioError, "not found", self.node.open_stick)
+        self.assertEqual(self.heard(), b"")
+        self.ports = [(self.silent, 0x1A86)]
+        self.assertRaises(lostik.RadioError, self.node.open_stick)
+        self.assertIn(b"sys get ver", self.heard())
+        self.assertIsNone(self.node.stick)
+        self.assertRaisesRegex(lostik.RadioError, "not found", self.node.open_stick)
+        self.assertEqual(self.heard(), b"")            # asked once
+        self.ports = []
+        self.assertRaises(lostik.RadioError, self.node.open_stick)
+        self.assertEqual(self.node.strangers, {})      # taken out: asked again when it is back
 
 
 class NodeTest(unittest.TestCase):
@@ -296,6 +357,24 @@ class NodeTest(unittest.TestCase):
 
     def on(self):
         return [c[0] for c in self.stick.channels.values() if c[2] == "on"]
+
+    def test_leds(self):
+        """Red from before the uplink until the windows have closed; blue for a second after an answer."""
+        link = self.joined()
+        time.sleep(1.5)
+        self.assertEqual(self.stick.leds, ["red 0", "blue 0", "red 1", "join", "red 0", "blue 1", "blue 0"])
+        self.stick.results = ["mac_tx_ok", "mac-only", "mac_tx_ok"]
+        for expected in (["red 1", "tx", "red 0"], ["red 1", "tx", "red 0", "blue 1"],
+                         ["blue 0", "red 1", "tx", "red 0"]):          # the last one within the second
+            self.stick.leds.clear()
+            self.send(link)
+            self.assertEqual(self.stick.leds, expected)
+        self.stick.leds.clear()
+        self.stick.first["tx"] = "no_free_ch"
+        self.assertEqual(self.send(link)[0]["reason"], "limit")
+        self.assertEqual(self.stick.leds, ["red 1", "red 0"])
+        self.assertEqual(self.stick.early, [])
+        self.faults(link)
 
     def test_channel_choice(self):
         link = self.joined()

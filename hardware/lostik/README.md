@@ -34,7 +34,9 @@ America and does not work here.
 
 ## LEDs
 
-Two LEDs can be switched by command; the node program does not use them:
+Two LEDs can be switched by command. The node program uses them: red while sending and listening for
+an answer, blue for a second after an answer. The idea comes from the examples `radio_sender.py` and
+`radio_receiver.py` in the LoStik archive.
 
 | LED | On | Off |
 |---|---|---|

@@ -26,9 +26,20 @@ sudo ./node.sh install lostik      # or remove
 ./node.sh status lostik
 ```
 
-Log in again afterwards, because access goes through the group `things-mapper`. The LoStik is
-expected on `/dev/ttyUSB0`; for another port put `LOSTIK_PORT=/dev/...` in
-`/etc/things-mapper/node.conf` and restart the service `things-mapper-node`.
+Log in again afterwards, because access goes through the group `things-mapper`.
+
+The program finds the LoStik on any USB port, also when it is moved while running. It looks for the
+USB chip of the LoStik (CH340, `1a86:7523`) and asks what is behind it. Other devices with that chip,
+such as some Arduinos, can restart when their port is opened; what is no LoStik is left alone for a
+minute. To name the port, put `LOSTIK_PORT=/dev/...` in `/etc/things-mapper/node.conf` and restart
+the service `things-mapper-node`.
+
+The LEDs of the LoStik show what the radio does:
+
+| LED | On |
+|---|---|
+| Red | From just before an uplink or join until the receive windows have closed |
+| Blue | For one second after an answer of the network |
 
 The program for the HAT is built on the Pi, in about two minutes. RadioLib is a submodule:
 
@@ -204,7 +215,7 @@ and corrected on its development branch unless stated otherwise:
 
 | Test | Result |
 |---|---|
-| Simulated RN2483, 21 tests | Pass |
+| Simulated RN2483, 24 tests | Pass |
 | `check` with interface 0.3 | 47 passed, 0 failed |
 | `check --transmit` with interface 0.2, firmware 1.0.5 | 52 passed, 0 failed |
 | One uplink on each of the eight channels, in mixed order, compared with the network server | The same frequency, counter and payload for all eight; each heard by several gateways. Afterwards all channels are on again |

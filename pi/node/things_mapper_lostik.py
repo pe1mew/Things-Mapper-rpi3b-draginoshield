@@ -24,8 +24,10 @@ import sys
 import time
 
 import serial
+from serial.tools import list_ports
 
 VERSION = "0.3"
+USB_ID = (0x1A86, 0x7523)     # the CH340 in the LoStik, which many other devices have too
 PROGRAM = "things-mapper-lostik 0.2"
 REGION = "EU868"
 DATA_RATES = ["SF12BW125", "SF11BW125", "SF10BW125", "SF9BW125", "SF8BW125", "SF7BW125"]
@@ -36,6 +38,9 @@ SUB_BANDS = [(863000000, 865000000, 0.1), (865000000, 868000000, 1), (868000000,
 CAN = ["send", "data_rate", "power", "frequency", "confirmed", "commission", "join", "snr"]
 SETTABLE = ["adr", "data_rate", "power_dbm", "duty_cycle"]
 DEFAULTS = {"adr": False, "data_rate": "SF7BW125", "power_dbm": 14}
+
+RED, BLUE = "GPIO11", "GPIO10"                      # LEDs: on air until the windows close; an answer came
+BLUE_TIME = 1              # s
 
 MAX_LINE = 1024            # bytes from the mapper, line feed included
 MAPPER_GONE = 90           # s without a line
@@ -148,7 +153,10 @@ class Stick:
 
 class Node:
     def __init__(self, port, path, state_file):
-        self.port, self.path, self.state_file = port, path, state_file
+        self.fixed_port, self.path, self.state_file = port, path, state_file
+        self.port = port               # where the LoStik was last
+        self.usb_ports = list_ports.comports
+        self.strangers = {}            # port: until when it is left alone
         self.stick = None
         self.retry_stick = 0
         self.client = None
@@ -170,6 +178,7 @@ class Node:
         self.link_adr = False          # a LinkADRReq has come since the last look
         self.rx_delay = 1
         self.busy = None               # the uplink or join under way
+        self.blue_until = None         # the blue LED is on
         self.started = now()
         self.downlinks = collections.deque()
         self.next_join = None
@@ -213,8 +222,49 @@ class Node:
 
     # --- the stick ---
 
-    def open_stick(self):
-        self.stick = Stick(self.port)
+    def led(self, pin, on):
+        """Never during an uplink or join: the answer could be taken for the result."""
+        self.stick.command(f"sys set pindig {pin} {int(on)}")
+        if pin == BLUE:
+            self.blue_until = now() + BLUE_TIME if on else None
+
+    def find_stick(self):
+        """Opens the LoStik and returns its version. Opening a port can restart what is behind it, so
+        one with something else is left alone for a minute."""
+        if self.fixed_port:
+            return self.recognise(self.fixed_port)
+        ports = sorted(p.device for p in self.usb_ports() if (p.vid, p.pid) == USB_ID)
+        if self.port not in ports:
+            self.port = None           # taken out: what comes there next can be something else
+        ports.sort(key=lambda p: p != self.port)
+        self.strangers = {p: t for p, t in self.strangers.items() if p in ports and t > now()}
+        problem = "not found on USB"
+        for port in ports:
+            if port in self.strangers:
+                problem = "not found on USB; no RN2483 on " + ", ".join(sorted(self.strangers))
+                continue
+            try:
+                answer = self.recognise(port)
+                self.port = port
+                return answer
+            except OSError as error:   # in use, or only just plugged in
+                problem = f"{port}: {error}"
+            except RadioError as error:
+                problem = f"{port}: {error}"
+                if port != self.port:
+                    self.strangers[port] = now() + 60
+        raise RadioError(problem)
+
+    def recognise(self, port):
+        self.stick = Stick(port)
+        try:
+            return self.ask_version(port)
+        except (RadioError, OSError):
+            self.stick.close()
+            self.stick = None
+            raise
+
+    def ask_version(self, port):
         self.stick.serial.reset_input_buffer()
         try:
             answer = self.stick.command("sys get ver")
@@ -225,7 +275,11 @@ class Node:
             # The first answer can be spoiled by what another program left behind
             answer = self.stick.command("sys get ver")
         if not answer.startswith("RN2483"):
-            raise RadioError(f"no RN2483 on {self.port}: {answer!r}")
+            raise RadioError(f"no RN2483 on {port}: {answer!r}")
+        return answer
+
+    def open_stick(self):
+        answer = self.find_stick()
         self.radio = " ".join(answer.split()[:2])
         if self.stick.command("mac get band") != "868":
             raise RadioError("the LoStik is not set to the 868 MHz band")
@@ -234,6 +288,8 @@ class Node:
             eui = self.stick.command("sys get hweui").upper()
             self.stick.set("mac set deveui " + eui)
         self.dev_eui = eui
+        self.led(RED, False)
+        self.led(BLUE, False)
         self.stick.set("mac set ar off")       # no uplinks on its own
         self.stick.set("mac set retx 0")       # a repeat would be sent from another place
         self.stick.set("mac set linkchk 0")
@@ -258,7 +314,7 @@ class Node:
         log.error("LoStik: %s", error)
         if self.stick:
             self.stick.close()
-        self.stick = None
+        self.stick = self.blue_until = None
         self.retry_stick = now() + 3
         self.joined = False
         self.next_join = None
@@ -432,9 +488,13 @@ class Node:
         self.begin("join", request, "mac join otaa", dr, 14, False, JOIN_FRAME)
 
     def begin(self, kind, request, command, dr, power, adr, length, **more):
+        if self.blue_until:
+            self.led(BLUE, False)
+        self.led(RED, True)
         answer = self.stick.command(command)
         t = now()
         if answer != "ok":
+            self.led(RED, False)
             reason, text = {
                 "no_free_ch": ("limit", "no free channel"),
                 "silent": ("limit", "silenced by the network"),
@@ -462,6 +522,7 @@ class Node:
         """The second answer: the receive windows are closed."""
         operation = self.busy
         words = line.split()
+        answered = line == "accepted"
         if operation["kind"] == "join":
             self.report_sent(operation)
             if words[0] == "accepted":
@@ -504,6 +565,9 @@ class Node:
             if answered:                               # the network may have changed the channels
                 self.read_channels()
             log.info("uplink %s: %s", operation["fcnt"], words[0])
+        self.led(RED, False)
+        if answered:
+            self.led(BLUE, True)
         self.busy = None
         self.apply_duty()
         self.write_state()
@@ -824,6 +888,8 @@ class Node:
         try:
             if self.busy and t > self.busy["deadline"]:
                 raise RadioError("no result of the transmission")
+            if self.stick and not self.busy and self.blue_until and t >= self.blue_until:
+                self.led(BLUE, False)
             if self.stick and not self.busy and self.next_join and t >= self.next_join \
                     and not self.joined and self.wait() <= 0:
                 try:
@@ -838,7 +904,8 @@ class Node:
         if self.client and t - self.client_seen > MAPPER_GONE:
             self.drop_client("silent")
 
-        ready = select.select([s for s in (self.listener, self.client, self.stick) if s], [], [], 1)[0]
+        wait = min(1, max(0, self.blue_until - now())) if self.blue_until and not self.busy else 1
+        ready = select.select([s for s in (self.listener, self.client, self.stick) if s], [], [], wait)[0]
         if self.stick in ready:
             try:
                 self.read_stick()
@@ -878,7 +945,8 @@ class Node:
 
 def main():
     parser = argparse.ArgumentParser(description="Node program for a LoStik (RN2483)")
-    parser.add_argument("--port", default=os.environ.get("LOSTIK_PORT", "/dev/ttyUSB0"))
+    parser.add_argument("--port", default=os.environ.get("LOSTIK_PORT"),
+                        help="such as /dev/ttyUSB0; default: look for the LoStik on USB")
     parser.add_argument("--socket", default="/run/things-mapper-node/node.sock")
     parser.add_argument("--state", default="/var/lib/things-mapper-node/state.json")
     parser.add_argument("--verbose", action="store_true", help="also log the commands to the LoStik, never keys")

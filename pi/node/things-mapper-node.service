@@ -5,7 +5,7 @@ Description=Things Mapper: node program for the LoStik
 
 [Service]
 ExecStart=/usr/bin/python3 /usr/local/lib/things-mapper-node/things_mapper_lostik.py
-Environment=LOSTIK_PORT=/dev/ttyUSB0
+# LOSTIK_PORT=/dev/... in this file, only when the search for the LoStik does not do
 EnvironmentFile=-/etc/things-mapper/node.conf
 DynamicUser=yes
 Group=things-mapper
