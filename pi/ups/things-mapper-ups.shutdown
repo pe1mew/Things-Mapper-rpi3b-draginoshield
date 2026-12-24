@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # systemd runs this as the very last step, after the file systems are unmounted or
 # read-only. Only a power-off switches the UPS off, not a reboot.
 [ "$1" = poweroff ] || exit 0

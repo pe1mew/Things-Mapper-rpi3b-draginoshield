@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """One radio behind the node interface, without a screen: used by radio_gui.py.
 
 Never blocks for long: the owner watches `socket` and calls readable(), and calls tick() about

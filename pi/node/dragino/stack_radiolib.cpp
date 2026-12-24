@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /* RadioLib on the SX1276 of the Dragino LoRa/GPS HAT. */
 #undef ARDUINO
 #include <algorithm>

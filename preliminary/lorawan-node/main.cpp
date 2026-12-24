@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /*
  * LoRaWAN Class A node for Raspberry Pi with Dragino LoRa GPS HAT
  * Uses RadioLib library

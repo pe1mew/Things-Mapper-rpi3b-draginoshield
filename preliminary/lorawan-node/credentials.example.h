@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /*
  * LoRaWAN credentials. Copy to credentials.h and fill in the values from your
  * network console. credentials.h is ignored by git: never commit real keys.

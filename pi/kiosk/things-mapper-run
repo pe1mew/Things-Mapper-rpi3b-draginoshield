@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Keeps the app running for as long as the compositor lives.
 # Runs /opt/things-mapper/app when present, otherwise the GPS demo.
 # Output: journalctl -t things-mapper

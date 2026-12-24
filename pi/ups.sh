@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # PiUPS+ service for the Things Mapper Pi.
 #   sudo ./ups.sh install | remove
 #   ./ups.sh status

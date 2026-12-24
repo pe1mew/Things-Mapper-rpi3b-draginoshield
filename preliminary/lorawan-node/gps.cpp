@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /*
  * GPS position from the L80 receiver, and its LoRaWAN payload format.
  */

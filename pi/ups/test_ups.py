@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Tests with simulated readings; needs no UPS:  python3 test_ups.py"""
 import sys
 import types

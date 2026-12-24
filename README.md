@@ -1,15 +1,49 @@
-# Things Mapper: Raspberry Pi 3B with Dragino LoRa/GPS HAT
+# Things Mapper: Raspberry Pi with touch screen and Dragino LoRa/GPS HAT
 
-Setup that turns a Raspberry Pi 3B with a touch screen into a dedicated, minimal
-device for the Things Mapper node app. The app itself is developed elsewhere.
+Part of the [Things Mapper](https://github.com/pe1mew/Things-Mapper) project, a LoRaWAN coverage
+mapper. This repository turns one fixed set of hardware into a dedicated mapping device: it sets up the
+Raspberry Pi and provides the programs that drive its LoRaWAN radios. The mapper app itself is developed
+in the main repository.
 
-## Hardware and base system
+## Status (24 December 2026)
 
-- Raspberry Pi 3 Model B Rev 1.2 (not a 3B+)
-- 800x480 DSI display with ft5x06 touch controller
-- Dragino LoRa/GPS HAT: RFM95 on SPI, Quectel L80 GPS on the UART
-- Optional: LoStik (RN2483) on USB, a LoRaWAN node of its own
-- Raspberry Pi OS, Debian 13 (trixie), 64-bit
+**In development. There is no mapper app for the Pi yet.**
+
+| Part | Status |
+|---|---|
+| Minimised system and kiosk session | Works; the kiosk shows a GPS demo until there is an app |
+| Node program for the Dragino HAT | Works, tested on The Things Network |
+| Node program for the LoStik | Works, tested on The Things Network |
+| [Touch screen control](pi/node/README.md#control-from-the-touch-screen) of both radios | Works; not yet tested with a finger |
+| Battery backup with the PiUPS+ | On hold: only communication is tested |
+| Raspberry Pi 4 | Not tested |
+| Mapper app | In the main repository, not started on the Pi |
+
+The node programs speak version 0.3 of the
+[node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md), which
+the main project accepted on 24 December 2026.
+
+## Supported hardware
+
+This project is for a **dedicated, fixed hardware configuration**. It is not a general installer, and
+other boards, displays or HATs are not supported.
+
+| Part | Required | Configuration |
+|---|---|---|
+| Computer | Yes | Raspberry Pi 3 Model B. Optional instead: Raspberry Pi 4 Model B, **not tested yet** |
+| Touch screen | Yes | Attached 800x480 DSI display with ft5x06 touch controller |
+| Radio and GPS | Yes | Dragino LoRa/GPS HAT, 868 MHz: RFM95 on SPI, Quectel L80 on the UART |
+| Second radio | No | LoStik (RN2483) on USB, a LoRaWAN node of its own |
+| Battery backup | No | PiUPS+, on hold |
+| System | Yes | Raspberry Pi OS, Debian 13 (trixie), 64-bit |
+| Region | Yes | EU868 |
+
+Everything was built and tested on a Raspberry Pi 3 Model B Rev 1.2. Check on a Raspberry Pi 4:
+
+- **Touch:** `pi/kiosk/rc.xml` names the touch controller with its bus number, which can differ.
+- **Power:** a Pi 4 needs more current than a Pi 3B. The PiUPS+ gives 2 A in total, which is probably
+  too little for a Pi 4 with the display.
+- **Packages:** `removed-packages.txt` is the list of the Pi 3B; do not remove the same without checking.
 
 | Function | Where |
 |---|---|
@@ -110,8 +144,8 @@ Log: `journalctl -u things-mapper-ups`. Tests without hardware: `python3 ups/tes
 Installs a node program: `lostik` for a LoStik (RN2483) on USB, `dragino` for the LoRa/GPS
 HAT. Both offer the
 [node interface](https://github.com/pe1mew/Things-Mapper/blob/main/design/11-node-interface.md)
-of Things Mapper, each on its own local socket. A third program plays the mapper, to
-demonstrate the interface and to verify a node. See [`pi/node`](pi/node/README.md). The
+of Things Mapper, each on its own local socket. With them come a touch screen control for
+both radios, and a program that plays the mapper, to verify a node. See [`pi/node`](pi/node/README.md). The
 program for the HAT uses RadioLib as a submodule: clone with `--recurse-submodules`.
 
 ### LoRaWAN node
@@ -160,3 +194,18 @@ The node programs for the HAT and the LoStik were tested on 24 December 2026; se
 - The PiUPS+ with a battery and input power: switching over, the low-battery shutdown,
   the button and cutting the power. Only communication is tested
 - The touch keypad with a real finger; it was tested with simulated touches
+- The touch screen control of the radios with a real finger
+- Anything on a Raspberry Pi 4
+
+## Contributing
+
+Contributions are welcome within the supported hardware. Read [contributing.md](contributing.md) and
+the [code of conduct](code_of_conduct.md) first. Matters of the app or the node interface belong in the
+[main repository](https://github.com/pe1mew/Things-Mapper).
+
+This project is developed with an AI assistant; see the [declaration](AI-DECLARATION.md).
+
+## Licence
+
+GNU GPL v3.0 only (`GPL-3.0-only`), with the same additional permission as Things Mapper. See
+[license.md](license.md), also for the work of others.

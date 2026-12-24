@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Makefile for RadioLib LoRaWAN Class A application
 # For Raspberry Pi with Dragino LoRa GPS HAT
 

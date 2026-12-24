@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Node programs: lostik (RN2483 on USB) and dragino (the LoRa/GPS HAT). They can run side by side.
 #   sudo ./node.sh install lostik|dragino [user]
 #   sudo ./node.sh remove lostik|dragino

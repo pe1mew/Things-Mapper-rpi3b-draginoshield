@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Kiosk session for the Things Mapper Pi. The normal desktop stays installed.
 #   sudo ./kiosk.sh install [demo-binary]   copy the session files (does not enable it)
 #   sudo ./kiosk.sh on | off                choose kiosk or desktop from the next boot

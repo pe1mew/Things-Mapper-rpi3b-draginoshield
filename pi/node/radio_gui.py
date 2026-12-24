@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Touch screen control of the LoStik and the Dragino HAT, made for 800x480.
 
   radio_gui.py [--fullscreen] [NAME=SOCKET ...]

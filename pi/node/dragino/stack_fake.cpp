@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /* A simulated radio for tests. FAKE_RESULTS lists what comes back, separated by commas:
  * none, data, mac, ack, denied, tx-error, mask (the network switches the last channel off); when the list is used up, joins are accepted and uplinks
  * get no answer. The windows close 0.3 s after an uplink. */

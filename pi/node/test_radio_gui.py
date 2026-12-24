@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Presses the buttons of radio_gui.py, with two simulated nodes behind it.
 
 Runs on Linux, also without a screen:

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Tests without a radio: the node program of the Dragino HAT with a simulated stack.
 
 Runs on Linux:  make -C dragino fake && python3 test_dragino.py

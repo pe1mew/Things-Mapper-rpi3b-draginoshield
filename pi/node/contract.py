@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Checks a line of the node interface against node-interface.schema.json.
 
 Knows only the parts of JSON Schema that this file uses, and refuses others, so that

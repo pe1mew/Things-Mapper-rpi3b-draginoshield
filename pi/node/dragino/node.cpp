@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /* Node program: connects the radio of the Dragino LoRa/GPS HAT to the Things Mapper node
  * interface 0.3, on a Unix socket. EU868, class A.
  * Contract: document 11 of https://github.com/pe1mew/Things-Mapper

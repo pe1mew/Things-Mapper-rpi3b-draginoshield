@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """PiUPS+ service: share the UPS state and shut the Pi down before the battery is empty.
 
   things_mapper_ups.py show       print one reading (safe, read-only)

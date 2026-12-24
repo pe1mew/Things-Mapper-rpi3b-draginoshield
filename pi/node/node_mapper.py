@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Plays the mapper against a node on the Things Mapper node interface 0.3.
 
   node_mapper.py demo [-n COUNT] [-i SECONDS] [-r SF7BW125] [-p DBM] [-c] [--channels]

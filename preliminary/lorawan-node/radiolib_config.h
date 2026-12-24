@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /*
  * RadioLib configuration for Raspberry Pi with lgpio
  * Include this BEFORE RadioLib.h

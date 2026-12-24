@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /* What the node program needs from a LoRaWAN stack. Two implementations: stack_radiolib.cpp
  * for the Dragino HAT, stack_fake.cpp for tests without a radio. */
 #pragma once

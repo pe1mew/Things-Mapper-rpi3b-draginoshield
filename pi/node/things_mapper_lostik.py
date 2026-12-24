@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Node program: connects a LoStik (RN2483) to the Things Mapper node interface 0.3.
 
 Listens on a Unix socket for the mapper and translates to the text commands of the RN2483.

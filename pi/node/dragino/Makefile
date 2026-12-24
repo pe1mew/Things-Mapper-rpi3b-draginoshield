@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Node program for the Dragino LoRa/GPS HAT. Needs: g++ make liblgpio-dev nlohmann-json3-dev
 #   git submodule update --init     once, for RadioLib
 #   make                            the node program

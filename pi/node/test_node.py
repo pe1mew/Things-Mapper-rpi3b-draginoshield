@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Tests without a radio: the node program against a simulated RN2483 on a pseudo terminal.
 
 Runs on Linux:  python3 test_node.py

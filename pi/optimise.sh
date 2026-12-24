@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Stage 1 minimisation for the Things Mapper Pi (3B, DSI touch, Dragino LoRa/GPS HAT).
 # Keeps Ethernet, Wi-Fi and Bluetooth LE. Removes no packages or files.
 # Takes effect after a reboot.

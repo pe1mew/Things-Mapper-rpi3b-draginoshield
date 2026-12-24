@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional permission: see license.md (GPLv3 section 7)
 /**
  * @file keypad.h
  * @brief Small movable on-screen keypad for GTK3 touch interfaces.

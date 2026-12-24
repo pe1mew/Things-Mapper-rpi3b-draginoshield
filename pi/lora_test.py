@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 """Test of the RFM95 on the Dragino LoRa/GPS HAT (868 MHz version).
 usage: lora_test.py chip | listen SECONDS SF[,SF...] | send
 Only "send" transmits: three short packets at 2 dBm. Needs an antenna."""

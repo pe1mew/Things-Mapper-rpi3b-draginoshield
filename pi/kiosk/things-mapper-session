@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional permission: see license.md (GPLv3 section 7)
 # Kiosk login session: labwc with our own config only (no panel, desktop or autostart).
 # Audio, media and key-agent services come with the user manager; the app needs none.
 systemctl --user --no-block stop \
